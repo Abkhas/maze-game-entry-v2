@@ -40,7 +40,7 @@ export function drawTemple(ctx, state) {
   ctx.strokeRect(area.x, area.y, area.w, area.h);
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.amber;
-  ctx.font = `700 10px ${FONT.ui}`;
+  ctx.font = `700 12px ${FONT.ui}`;
   ctx.fillText(`${state.planName.toUpperCase()} · DEPTH ${state.depthIndex + 1}`, area.x + 8, area.y + 15);
 
   // Corridors first: pale sand floor, alternate tint for a woven look.
@@ -209,7 +209,7 @@ export function drawTemple(ctx, state) {
 
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.exitGlow;
-  ctx.font = `700 12px ${FONT.ui}`;
+  ctx.font = `700 14px ${FONT.ui}`;
   ctx.fillText(`EXIT -> ${state.exitSteps} steps`, area.x + area.w - 8, area.y + 15);
 
   // Dead-end warning: a staged amber banner over the maze's lower edge.

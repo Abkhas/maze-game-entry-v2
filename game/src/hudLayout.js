@@ -45,7 +45,7 @@ function panel(ctx, box, title) {
   ctx.stroke();
   if (title) {
     ctx.fillStyle = PALETTE.amber;
-    ctx.font = `700 10px ${FONT.ui}`;
+    ctx.font = `700 12px ${FONT.ui}`;
     ctx.textAlign = 'left';
     ctx.fillText(title, box.x + 10, box.y + 16);
   }
@@ -137,7 +137,7 @@ export function drawLeftRail(ctx, s) {
   const headlineBox = { x: rail.x, y: rail.y, w: rail.w, h: 96 };
   panel(ctx, headlineBox, 'DECISION');
   ctx.fillStyle = PALETTE.text;
-  ctx.font = `700 12px ${FONT.ui}`;
+  ctx.font = `700 13px ${FONT.ui}`;
   ctx.textAlign = 'left';
   const lines = wrapText(ctx, s.decision.headline, rail.w - 20);
   lines.slice(0, 5).forEach((line, i) => ctx.fillText(line, rail.x + 10, rail.y + 32 + i * 15));
@@ -150,15 +150,15 @@ export function drawLeftRail(ctx, s) {
     const y = optBox.y + 30 + i * 40;
     ctx.textAlign = 'left';
     ctx.fillStyle = opt.safe ? PALETTE.safe : PALETTE.text;
-    ctx.font = `700 12px ${FONT.ui}`;
+    ctx.font = `700 13px ${FONT.ui}`;
     ctx.fillText(`${i + 1}  ${opt.name}${opt.safe ? '  SAFE' : ''}`, rail.x + 10, y);
     ctx.fillStyle = PALETTE.textMuted;
-    ctx.font = `10px ${FONT.ui}`;
+    ctx.font = `11px ${FONT.ui}`;
     const line = wrapText(ctx, opt.line, rail.w - 26);
     line.slice(0, 2).forEach((text, li) => ctx.fillText(text, rail.x + 18, y + 13 + li * 11));
     ctx.textAlign = 'right';
     ctx.fillStyle = opt.cost > 0 ? PALETTE.red : PALETTE.green;
-    ctx.font = `700 11px ${FONT.numbers}`;
+    ctx.font = `700 12px ${FONT.numbers}`;
     ctx.fillText(opt.cost > 0 ? `+${opt.cost}s` : '0s', rail.x + rail.w - 10, y);
     ctx.textAlign = 'left';
   });
@@ -174,7 +174,7 @@ export function drawLeftRail(ctx, s) {
     'MAP fills in as you explore.',
     'PEARLS are the run counter.',
   ];
-  ctx.font = `11px ${FONT.ui}`;
+  ctx.font = `12px ${FONT.ui}`;
   ctx.fillStyle = PALETTE.textMuted;
   rules.forEach((line, i) => ctx.fillText(line, rail.x + 10, ruleBox.y + 32 + i * 20));
 }
@@ -189,7 +189,7 @@ export function drawRightRail(ctx, s, drawMap) {
   // Sable's live state, wrapped to two short lines under the map.
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.warden;
-  ctx.font = `700 11px ${FONT.ui}`;
+  ctx.font = `700 12px ${FONT.ui}`;
   const wardenLines = wrapText(ctx, s.wardenLineText, rail.w);
   wardenLines.slice(0, 2).forEach((line, i) => ctx.fillText(line, rail.x, rail.y + 204 + i * 13));
 
@@ -210,21 +210,21 @@ export function drawRightRail(ctx, s, drawMap) {
   const eventBox = { x: rail.x, y: rail.y + 314, w: rail.w, h: 40 };
   panel(ctx, eventBox, 'EVENT');
   ctx.fillStyle = PALETTE.warden;
-  ctx.font = `700 10px ${FONT.ui}`;
-  wrapText(ctx, s.eventText, rail.w - 20).slice(0, 2).forEach((line, i) => ctx.fillText(line, rail.x + 10, eventBox.y + 28 + i * 11));
+  ctx.font = `700 11px ${FONT.ui}`;
+  wrapText(ctx, s.eventText, rail.w - 20).slice(0, 2).forEach((line, i) => ctx.fillText(line, rail.x + 10, eventBox.y + 28 + i * 12));
 
   const ledgerBox = { x: rail.x, y: rail.y + 360, w: rail.w, h: 106 };
   panel(ctx, ledgerBox, 'PEARL LEDGER');
   ctx.fillStyle = PALETTE.pearl;
-  ctx.font = `700 12px ${FONT.numbers}`;
+  ctx.font = `700 13px ${FONT.numbers}`;
   ctx.fillText(`PEARLS  ${s.pearlsFound} found / ${s.pearlsTotal}`, rail.x + 10, ledgerBox.y + 34);
   ctx.fillStyle = PALETTE.textMuted;
-  ctx.font = `11px ${FONT.numbers}`;
+  ctx.font = `12px ${FONT.numbers}`;
   ctx.fillText(`held ${s.pearlsHeld} · spent ${s.pearlsSpent}`, rail.x + 10, ledgerBox.y + 52);
   ctx.fillStyle = PALETTE.green;
   ctx.fillText(`this depth: ${s.depthPearls}/${s.depthPearlsTotal}`, rail.x + 10, ledgerBox.y + 70);
   ctx.fillStyle = PALETTE.textMuted;
-  ctx.font = `11px ${FONT.ui}`;
+  ctx.font = `12px ${FONT.ui}`;
   ctx.fillText(`EXIT ${s.exitSteps} steps`, rail.x + 10, ledgerBox.y + 90);
 }
 
@@ -250,18 +250,18 @@ export function drawHotbar(ctx, s) {
 
     ctx.textAlign = 'left';
     ctx.fillStyle = empty ? PALETTE.textDim : PALETTE.text;
-    ctx.font = `700 13px ${FONT.ui}`;
+    ctx.font = `700 14px ${FONT.ui}`;
     ctx.fillText(tool.name.toUpperCase(), slot.x + 44, slot.y + 18);
     ctx.fillStyle = PALETTE.textMuted;
-    ctx.font = `11px ${FONT.ui}`;
-    ctx.fillText(tool.effect, slot.x + 44, slot.y + 32);
+    ctx.font = `12px ${FONT.ui}`;
+    ctx.fillText(tool.effect, slot.x + 44, slot.y + 33);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = empty ? PALETTE.red : PALETTE.pearl;
-    ctx.font = `700 13px ${FONT.numbers}`;
+    ctx.font = `700 14px ${FONT.numbers}`;
     ctx.fillText(`x${tool.left}`, slot.x + slot.w - 10, slot.y + 18);
     ctx.fillStyle = tool.cost > 0 ? PALETTE.red : PALETTE.green;
-    ctx.font = `700 11px ${FONT.numbers}`;
+    ctx.font = `700 12px ${FONT.numbers}`;
     ctx.fillText(tool.cost > 0 ? `+${tool.cost}s` : '0s', slot.x + slot.w - 10, slot.y + 32);
     ctx.textAlign = 'left';
   });
@@ -277,15 +277,15 @@ export function drawSpecStrip(ctx, s) {
   ctx.stroke();
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.textMuted;
-  ctx.font = `11px ${FONT.ui}`;
+  ctx.font = `12px ${FONT.ui}`;
   ctx.fillText(
     `${s.depthCount} depths · ${s.chambersTotal} named chambers · ${s.floodGates} flood gates · 4 tools · par ${s.parText} · ${s.ranksCount} ranks`,
     box.x + 10,
-    box.y + 18,
+    box.y + 19,
   );
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.amber;
-  ctx.font = `700 11px ${FONT.ui}`;
+  ctx.font = `700 12px ${FONT.ui}`;
   ctx.fillText('THE TIDAL LABYRINTH', box.x + box.w - 10, box.y + 18);
 }
 

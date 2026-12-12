@@ -114,7 +114,9 @@ function startRun() {
 }
 
 function finishDepth() {
-  const time = game.tide.timer;
+  // Whole seconds, the same value the recap row prints, so the finish screen's FINAL TIME is exactly
+  // the sum of its per-depth rows and never a second or two off from rounding each row separately.
+  const time = Math.floor(game.tide.timer);
   const pearls = game.ledger.perDepth[game.depthIndex].found;
   const rank = rankOf(pearls, game.plan.pearls, time, game.par);
   game.depthStats.push({ name: game.plan.name, time, moves: game.movesThisDepth, pearls, rank });
@@ -192,8 +194,10 @@ function handleTool(key) {
   });
   game.event = { text: result.message, t: 3 };
   if (result.used && id === 'bell') {
+    // The proof overlay only claims a saved drain when the water actually cost something: a bell
+    // rung at low tide pushes the flood back but saves no wait, so it shows the event line alone.
     game.drainSavedTotal += result.savedSeconds;
-    game.proof = { saved: game.drainSavedTotal, penalty: game.proofPenalty, t: 4.5 };
+    if (result.savedSeconds > 0) game.proof = { saved: game.drainSavedTotal, penalty: game.proofPenalty, t: 4.5 };
   }
 }
 
