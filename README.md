@@ -32,14 +32,15 @@ Reach the coral EXIT gate in each depth. Pearls are the run counter and the rank
 A wrong turn (a dead end you walked into) costs +10s and raises the tide.
 The Tide Bell forces an early drain and opens flooded corridors; the Pearl-Lure draws
 Sable to you; the Air Pocket lets you survive one flooded cell; the Current-Ride carries
-you along a draining current, one way.
+you along a draining current, one way. Tools cost time on the clock, not pearls: the
+lure +5s, the ride +8s, the bell and the pocket 0s.
 
 ## Layout
 
 - `game/index.html` - the page: one canvas, one module script, one hidden status line
 - `game/src/` - one job per file: `mazeGrid`, `tideCycle`, `bellDrain`, `pearlLedger`,
   `tideWarden`, `drownedMap`, `inputKeys`, `playerDiver`, `templePalette`, `hudLayout`,
-  `renderTemple`, `main`
+  `renderTemple`, `shots`, `main`
 - `screenshots/` - four captures of a real run, cover first
 - `main.ts` - the kit entry program (checks the static game folder)
 - `vendor/makefun-game.ts` - the vendored kit library
@@ -51,4 +52,8 @@ you along a draining current, one way.
 | `1-cover.png` | The decision at depth 3: tide timing, priced tools, Sable's live state |
 | `2-escalation.png` | The fog map half-mapped, the tide flooding, a dead end ahead |
 | `3-proof.png` | The proof flash: drain saved, wrong turn +10s, net |
-| `4-finish.png` | TEMPLE SURFACED: time, moves, rank, per-depth recap |
+| `4-finish.png` | TEMPLE SURFACED: time, moves, rank, per-depth recap, penalty totals |
+
+Every frame is reproducible from the URL: `?shot=cover|escalation|proof|finish&seed=4`
+plays the real rules forward from the seed on the seeded mazes and draws once, and
+`?seed=` alone re-cuts the five mazes for a normal run.

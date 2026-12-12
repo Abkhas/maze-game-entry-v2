@@ -5,6 +5,12 @@
 
 import { forceDrain, secondsUntilDrain, isFlooded } from './tideCycle.js';
 
+/** The price label for a tool, in the unit it charges: seconds on the clock, or a use of the pocket. */
+export function toolPrice(tool) {
+  if (tool.cost > 0) return `+${tool.cost}s`;
+  return tool.id === 'air' ? '1 use' : '0s';
+}
+
 /** The tool belt's four tools: key, name, what it does, count per depth and its time cost. */
 export const TOOL_DEFS = [
   {
@@ -44,7 +50,7 @@ export const TOOL_DEFS = [
 /** A fresh belt for one depth: every tool at its count. */
 export function createBelt() {
   const belt = {};
-  for (const tool of TOOL_DEFS) belt[tool.id] = { ...tool, left: tool.count };
+  for (const tool of TOOL_DEFS) belt[tool.id] = { ...tool, left: tool.count, price: toolPrice(tool) };
   return belt;
 }
 

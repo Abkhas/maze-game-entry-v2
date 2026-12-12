@@ -2,7 +2,8 @@
 // objective and the big HUD numbers, the left rail with the live decision and its priced options, the
 // right rail with the fog map, the rival warden and her times, the numbered tool hotbar, the footer spec
 // strip and the rule panel, plus the proof overlay and the title, depth-clear and finish screens. Every
-// number drawn here comes from the game state snapshot main.js builds; nothing is invented.
+// number drawn here comes from the game state snapshot main.js builds; nothing is invented. The HUD is
+// a fixed 1024x640 canvas that the page scales down, so every label stays legible at 768x480.
 
 import { PALETTE, FONT } from './templePalette.js';
 
@@ -71,7 +72,7 @@ function wrapText(ctx, text, maxWidth) {
 function stat(ctx, x, y, label, value, color) {
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.textMuted;
-  ctx.font = `700 10px ${FONT.ui}`;
+  ctx.font = `700 11px ${FONT.ui}`;
   ctx.fillText(label, x, y);
   ctx.fillStyle = color ?? PALETTE.text;
   ctx.font = `700 22px ${FONT.numbers}`;
@@ -137,30 +138,35 @@ export function drawLeftRail(ctx, s) {
   const headlineBox = { x: rail.x, y: rail.y, w: rail.w, h: 96 };
   panel(ctx, headlineBox, 'DECISION');
   ctx.fillStyle = PALETTE.text;
-  ctx.font = `700 13px ${FONT.ui}`;
+  ctx.font = `700 14px ${FONT.ui}`;
   ctx.textAlign = 'left';
   const lines = wrapText(ctx, s.decision.headline, rail.w - 20);
-  lines.slice(0, 5).forEach((line, i) => ctx.fillText(line, rail.x + 10, rail.y + 32 + i * 15));
+  lines.slice(0, 4).forEach((line, i) => ctx.fillText(line, rail.x + 10, rail.y + 33 + i * 16));
 
-  // Priced options 1-4: payoff and loss, count left, safe one marked.
+  // Priced options 1-4: payoff and loss, count left, safe one marked. The counts and the seconds
+  // are the belt's live numbers, so an option never claims a price the tool no longer charges.
   const optBox = { x: rail.x, y: rail.y + 102, w: rail.w, h: 200 };
   panel(ctx, optBox, 'PRICED OPTIONS');
   const options = s.decision.options;
   options.forEach((opt, i) => {
     const y = optBox.y + 30 + i * 40;
+    const spent = opt.left <= 0;
     ctx.textAlign = 'left';
-    ctx.fillStyle = opt.safe ? PALETTE.safe : PALETTE.text;
+    ctx.fillStyle = spent ? PALETTE.textDim : opt.safe ? PALETTE.safe : PALETTE.text;
     ctx.font = `700 13px ${FONT.ui}`;
     ctx.fillText(`${i + 1}  ${opt.name}${opt.safe ? '  SAFE' : ''}`, rail.x + 10, y);
-    ctx.fillStyle = PALETTE.textMuted;
-    ctx.font = `11px ${FONT.ui}`;
-    const line = wrapText(ctx, opt.line, rail.w - 26);
-    line.slice(0, 2).forEach((text, li) => ctx.fillText(text, rail.x + 18, y + 13 + li * 11));
+    // Count and price share the name line, so the description below never runs under them.
     ctx.textAlign = 'right';
-    ctx.fillStyle = opt.cost > 0 ? PALETTE.red : PALETTE.green;
-    ctx.font = `700 12px ${FONT.numbers}`;
-    ctx.fillText(opt.cost > 0 ? `+${opt.cost}s` : '0s', rail.x + rail.w - 10, y);
+    ctx.fillStyle = spent ? PALETTE.textDim : PALETTE.pearl;
+    ctx.font = `700 11px ${FONT.numbers}`;
+    ctx.fillText(`x${opt.left}`, rail.x + rail.w - 10, y);
+    ctx.fillStyle = spent ? PALETTE.textDim : opt.cost > 0 ? PALETTE.red : PALETTE.green;
+    ctx.fillText(opt.price, rail.x + rail.w - 34, y);
     ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.textMuted;
+    ctx.font = `12px ${FONT.ui}`;
+    const line = wrapText(ctx, opt.line, rail.w - 80);
+    line.slice(0, 2).forEach((text, li) => ctx.fillText(text, rail.x + 18, y + 15 + li * 12));
   });
 
   // Rule panel: the loop at a glance.
@@ -174,9 +180,9 @@ export function drawLeftRail(ctx, s) {
     'MAP fills in as you explore.',
     'PEARLS are the run counter.',
   ];
-  ctx.font = `12px ${FONT.ui}`;
+  ctx.font = `13px ${FONT.ui}`;
   ctx.fillStyle = PALETTE.textMuted;
-  rules.forEach((line, i) => ctx.fillText(line, rail.x + 10, ruleBox.y + 32 + i * 20));
+  rules.forEach((line, i) => ctx.fillText(line, rail.x + 10, ruleBox.y + 33 + i * 20));
 }
 
 /** The right rail: the fog map, the rival warden, her times and the live event line. */
@@ -189,9 +195,9 @@ export function drawRightRail(ctx, s, drawMap) {
   // Sable's live state, wrapped to two short lines under the map.
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.warden;
-  ctx.font = `700 12px ${FONT.ui}`;
+  ctx.font = `700 13px ${FONT.ui}`;
   const wardenLines = wrapText(ctx, s.wardenLineText, rail.w);
-  wardenLines.slice(0, 2).forEach((line, i) => ctx.fillText(line, rail.x, rail.y + 204 + i * 13));
+  wardenLines.slice(0, 2).forEach((line, i) => ctx.fillText(line, rail.x, rail.y + 205 + i * 14));
 
   const tableBox = { x: rail.x, y: rail.y + 232, w: rail.w, h: 76 };
   panel(ctx, tableBox, 'RIVAL TIMES');
@@ -207,11 +213,14 @@ export function drawRightRail(ctx, s, drawMap) {
   });
   ctx.textAlign = 'left';
 
+  // The event panel: the live warning first (a wrong turn, a flooded corridor, a pearl), else
+  // Sable's state and the last tool message. Two short lines, wrapped to the rail.
   const eventBox = { x: rail.x, y: rail.y + 314, w: rail.w, h: 40 };
   panel(ctx, eventBox, 'EVENT');
-  ctx.fillStyle = PALETTE.warden;
-  ctx.font = `700 11px ${FONT.ui}`;
-  wrapText(ctx, s.eventText, rail.w - 20).slice(0, 2).forEach((line, i) => ctx.fillText(line, rail.x + 10, eventBox.y + 28 + i * 12));
+  const eventLine = s.warn ? s.warn.text : s.eventText;
+  ctx.fillStyle = s.warn && s.warn.kind === 'red' ? PALETTE.red : s.warn ? PALETTE.amber : PALETTE.warden;
+  ctx.font = `700 12px ${FONT.ui}`;
+  wrapText(ctx, eventLine, rail.w - 20).slice(0, 2).forEach((line, i) => ctx.fillText(line, rail.x + 10, eventBox.y + 28 + i * 13));
 
   const ledgerBox = { x: rail.x, y: rail.y + 360, w: rail.w, h: 106 };
   panel(ctx, ledgerBox, 'PEARL LEDGER');
@@ -262,7 +271,8 @@ export function drawHotbar(ctx, s) {
     ctx.fillText(`x${tool.left}`, slot.x + slot.w - 10, slot.y + 18);
     ctx.fillStyle = tool.cost > 0 ? PALETTE.red : PALETTE.green;
     ctx.font = `700 12px ${FONT.numbers}`;
-    ctx.fillText(tool.cost > 0 ? `+${tool.cost}s` : '0s', slot.x + slot.w - 10, slot.y + 32);
+    // The same unit as the options rail: seconds on the clock, or a use of the pocket.
+    ctx.fillText(tool.price, slot.x + slot.w - 10, slot.y + 32);
     ctx.textAlign = 'left';
   });
 }
@@ -277,7 +287,7 @@ export function drawSpecStrip(ctx, s) {
   ctx.stroke();
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.textMuted;
-  ctx.font = `12px ${FONT.ui}`;
+  ctx.font = `13px ${FONT.ui}`;
   ctx.fillText(
     `${s.depthCount} depths · ${s.chambersTotal} named chambers · ${s.floodGates} flood gates · 4 tools · par ${s.parText} · ${s.ranksCount} ranks`,
     box.x + 10,
@@ -285,7 +295,7 @@ export function drawSpecStrip(ctx, s) {
   );
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.amber;
-  ctx.font = `700 12px ${FONT.ui}`;
+  ctx.font = `700 13px ${FONT.ui}`;
   ctx.fillText('THE TIDAL LABYRINTH', box.x + box.w - 10, box.y + 18);
 }
 
@@ -307,7 +317,7 @@ export function drawProofOverlay(ctx, s) {
   ctx.fillText(`DRAIN SAVED ${Math.round(saved)}s`, box.x + box.w / 2, box.y + 58);
   ctx.fillStyle = PALETTE.red;
   ctx.fillText(`WRONG TURN +${penalty}s`, box.x + box.w / 2, box.y + 116);
-  ctx.fillStyle = net >= 0 ? PALETTE.green : PALETTE.amber;
+  ctx.fillStyle = net >= 0 ? PALETTE.green : PALETTE.red;
   ctx.fillText(`NET ${net >= 0 ? '+' : ''}${Math.round(net)}s`, box.x + box.w / 2, box.y + 174);
 }
 
@@ -409,16 +419,27 @@ export function drawFinishScreen(ctx, s) {
     ctx.textAlign = 'right';
     ctx.fillStyle = PALETTE.text;
     ctx.font = `700 14px ${FONT.numbers}`;
-    ctx.fillText(`${row.time}  ·  ${row.moves} moves  ·  ${row.pearls} pearls`, 774, y);
+    ctx.fillText(`${row.time}  ·  ${row.moves} moves  ·  ${row.pearls} ${row.pearls === 1 ? 'pearl' : 'pearls'}`, 774, y);
   });
+
+  // The penalty totals: every extra second the run cost, added back to the same FINAL TIME above,
+  // so the sheet shows what the tide and the wrong turns took and what the run would have been.
+  ctx.textAlign = 'center';
+  ctx.fillStyle = PALETTE.textMuted;
+  ctx.font = `12px ${FONT.numbers}`;
+  ctx.fillText(
+    `PENALTIES  ·  wrong turns +${s.penaltyTotal}s  ·  Sable +${s.caughtTotal}s  ·  tools +${s.toolTotal}s  ·  clean ${s.cleanTime}`,
+    LAYOUT.width / 2,
+    472,
+  );
 
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.pearl;
   ctx.font = `700 22px ${FONT.ui}`;
-  ctx.fillText(s.nextHook, LAYOUT.width / 2, 500);
+  ctx.fillText(s.nextHook, LAYOUT.width / 2, 512);
   ctx.fillStyle = PALETTE.textMuted;
   ctx.font = `14px ${FONT.ui}`;
-  ctx.fillText('PRESS SPACE TO DIVE THE SAME DEPTHS AGAIN', LAYOUT.width / 2, 530);
+  ctx.fillText('PRESS SPACE TO DIVE THE SAME DEPTHS AGAIN', LAYOUT.width / 2, 542);
   ctx.fillStyle = PALETTE.textDim;
   ctx.font = `11px ${FONT.ui}`;
   ctx.fillText(`held + spent = found  ·  ${s.pearlsHeld} held + ${s.pearlsSpent} spent = ${s.pearlsFound} found`, LAYOUT.width / 2, 590);

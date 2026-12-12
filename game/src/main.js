@@ -20,10 +20,15 @@ import {
 } from './hudLayout.js';
 import { drawTemple, drawMinimap, mazeMetrics } from './renderTemple.js';
 import { PALETTE, FONT } from './templePalette.js';
+import { stageShot } from './shots.js';
 
 const DEPTH_COUNT = DEPTH_PLANS.length;
 const RANKS = ['S', 'A', 'B', 'C', 'D', 'E'];
-const SEED = 20261212;
+// The whole run is seeded: ?seed= re-cuts the five mazes, and ?shot= freezes a staged scene, so every
+// screenshot frame and every run is reproducible from the URL alone.
+const params = new URLSearchParams(window.location.search);
+const shotName = params.get('shot');
+const SEED = Number(params.get('seed') ?? 20261212) || 20261212;
 
 const canvas = document.getElementById('game');
 canvas.width = LAYOUT.width;
@@ -68,6 +73,9 @@ const game = {
   proof: null,
   proofPenalty: 0,
   drainSavedTotal: 0,
+  wrongTurnTotal: 0,
+  caughtTotal: 0,
+  toolTotal: 0,
   penaltyLog: [],
   event: null,
   warn: null,
@@ -108,6 +116,9 @@ function startRun() {
   game.runTime = 0;
   game.proofPenalty = 0;
   game.drainSavedTotal = 0;
+  game.wrongTurnTotal = 0;
+  game.caughtTotal = 0;
+  game.toolTotal = 0;
   game.finalRank = 'C';
   initDepth(0);
   game.mode = 'play';
@@ -177,6 +188,7 @@ function handleMove(move) {
     applyWrongTurn(game.tide);
     game.flash = 1;
     game.proofPenalty += 10;
+    game.wrongTurnTotal += 10;
     game.penaltyLog.push(game.elapsed);
     game.warn = { text: '-10s WRONG TURN — TIDE RISING', kind: 'red', t: 2.2 };
   }
@@ -193,6 +205,7 @@ function handleTool(key) {
     warden: game.warden,
   });
   game.event = { text: result.message, t: 3 };
+  if (result.used) game.toolTotal += game.belt[id].cost;
   if (result.used && id === 'bell') {
     // The proof overlay only claims a saved drain when the water actually cost something: a bell
     // rung at low tide pushes the flood back but saves no wait, so it shows the event line alone.
@@ -209,6 +222,7 @@ function update(dt) {
   if (game.proof) {
     game.proof.t -= dt;
     // The net is live, not frozen: a wrong turn while the flash is up still counts against it.
+    game.proof.penalty = game.proofPenalty;
     game.proof.net = game.proof.saved - game.proof.penalty;
     if (game.proof.t <= 0) game.proof = null;
   }
@@ -244,6 +258,7 @@ function update(dt) {
   // Sable pressing the diver costs time once, then she is carried back toward the gate.
   if (game.warden.x === game.diver.x && game.warden.y === game.diver.y) {
     game.tide.timer += 5;
+    game.caughtTotal += 5;
     game.flash = 0.7;
     game.event = { text: 'SABLE CAUGHT YOU · +5s', t: 3 };
     game.warden.x = game.maze.exit.x;
@@ -265,6 +280,11 @@ function update(dt) {
 
 function floodWindow() {
   return game.tide.phase >= game.tide.floodAt && game.tide.phase < 0.95;
+}
+
+/** One priced option from a tool: its live count and its price in the unit the tool charges. */
+function optionRow(tool, line, safe = false) {
+  return { name: tool.name.toUpperCase(), line, cost: tool.cost, price: tool.price, left: tool.left, safe };
 }
 
 function snapshot() {
@@ -298,11 +318,12 @@ function snapshot() {
       headline: flooding
         ? `FLOODED SHORTCUT: ring the bell — saves ${drainIn}s, or wait ${drainIn}s for the drain`
         : `TIDE LOW: go now — the flood starts in ${floodIn}s, or ring the bell early`,
+      // Each option's count and price is the belt's own live number, in the unit it charges.
       options: [
-        { name: 'TIDE BELL', line: 'forces the drain now · opens flooded cells', cost: 0, safe: true },
-        { name: 'PEARL-LURE', line: 'draws Sable to you · exact loss 5s', cost: 5 },
-        { name: 'AIR POCKET', line: 'survive one flooded cell · exact loss 1 use', cost: 0 },
-        { name: 'CURRENT-RIDE', line: 'cross flooded cells one way · exact loss 8s', cost: 8 },
+        optionRow(game.belt.bell, 'force the drain · open flooded cells', true),
+        optionRow(game.belt.lure, 'draws Sable to you'),
+        optionRow(game.belt.air, 'survive one flooded cell'),
+        optionRow(game.belt.ride, 'cross flooded cells, one way'),
       ],
     },
     belt: game.belt,
@@ -314,6 +335,10 @@ function snapshot() {
     warn: game.warn,
     proof: game.proof,
     flash: game.flash,
+    penaltyTotal: game.wrongTurnTotal,
+    caughtTotal: game.caughtTotal,
+    toolTotal: game.toolTotal,
+    cleanTime: formatTime(Math.max(0, game.runTime - game.wrongTurnTotal - game.caughtTotal - game.toolTotal)),
     chambersTotal,
     floodGates,
     parText: formatTime(parTotal),
@@ -396,5 +421,23 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// A staged shot (?shot=cover|escalation|proof|finish&seed=4): the scene drives the real handlers - the
+// same move, tool and frame update the player's input uses - then the frame is drawn once and the
+// loop never starts, so a capture is deterministic.
 initDepth(0);
-requestAnimationFrame(frame);
+if (shotName) {
+  stageShot(shotName, {
+    game,
+    move: handleMove,
+    tool: handleTool,
+    tick: (dt) => update(dt),
+    advance,
+    enterDepth: (index) => {
+      startRun();
+      for (let d = 1; d <= index; d++) initDepth(d);
+    },
+  });
+  draw();
+} else {
+  requestAnimationFrame(frame);
+}

@@ -128,6 +128,38 @@ export function buildMaze(depthIndex, seedBase) {
   };
 }
 
+/**
+ * The shortest open-corridor path from one cell to another, as a list of { x, y } cells starting at
+ * `from`: what a staged scene walks so its frame is a real run, not a painted one. Empty when cut off.
+ */
+export function mazePath(maze, from, to) {
+  const { cols, rows } = maze;
+  const prev = new Int32Array(cols * rows).fill(-2);
+  const start = from.y * cols + from.x;
+  const goal = to.y * cols + to.x;
+  prev[start] = -1;
+  const queue = [start];
+  for (let head = 0; head < queue.length; head++) {
+    const id = queue[head];
+    if (id === goal) break;
+    const x = id % cols;
+    const y = (id - x) / cols;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      const nid = ny * cols + nx;
+      if (prev[nid] !== -2 || maze.isWall(nx, ny)) continue;
+      prev[nid] = id;
+      queue.push(nid);
+    }
+  }
+  if (prev[goal] === -2) return [];
+  const path = [];
+  for (let id = goal; id !== -1; id = prev[id]) path.push({ x: id % cols, y: Math.floor(id / cols) });
+  return path.reverse();
+}
+
 /** Breadth-first steps between two cells through open corridors (Infinity when cut off). */
 export function mazeDistance(maze, from, to) {
   const { cols, rows } = maze;
