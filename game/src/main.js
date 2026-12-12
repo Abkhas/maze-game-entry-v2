@@ -371,6 +371,21 @@ function snapshot() {
     finalTime: formatTime(game.runTime),
     totalMoves: game.movesTotal,
     rank: game.mode === 'finish' ? game.finalRank : 'C',
+    // The depth just cleared, with both times: the clear screen shows the gap to Sable at a glance.
+    lastDepth: game.depthStats.length
+      ? (() => {
+        const last = game.depthStats[game.depthStats.length - 1];
+        const rival = RIVAL_TIMES[game.depthStats.length - 1];
+        const margin = rival ? toSeconds(rival.time) - last.time : null;
+        return {
+          name: last.name,
+          time: formatTime(last.time),
+          rival: rival ? rival.time : '--:--',
+          margin: margin === null ? '--' : `${margin < 0 ? '-' : '+'}${Math.abs(margin)}s`,
+          ahead: margin !== null && margin >= 0,
+        };
+      })()
+      : null,
     nextDepthName: depthSpecs[Math.min(game.depthIndex + 1, DEPTH_COUNT - 1)].plan.name,
     // The next-run hook: the deepest depth where this run's time fell behind Sable's, or the last
     // depth when she was outswum everywhere it was measured.
@@ -379,7 +394,22 @@ function snapshot() {
     lastDepthMoves: game.depthStats.length ? game.depthStats[game.depthStats.length - 1].moves : 0,
     lastDepthPearls: game.depthStats.length ? game.depthStats[game.depthStats.length - 1].pearls : 0,
     lastDepthRank: game.depthStats.length ? game.depthStats[game.depthStats.length - 1].rank : 'C',
-    runStats: game.depthStats.map((s) => ({ name: s.name, time: formatTime(s.time), moves: s.moves, pearls: s.pearls, rank: s.rank })),
+    // Each recap row beside Sable's recorded time for that depth, with the signed gap: the comparison
+    // strip of the run, depth by depth, read off the same RIVAL_TIMES table the rail shows.
+    runStats: game.depthStats.map((s, i) => {
+      const rival = RIVAL_TIMES[i];
+      const margin = rival ? toSeconds(rival.time) - s.time : null;
+      return {
+        name: s.name,
+        time: formatTime(s.time),
+        moves: s.moves,
+        pearls: s.pearls,
+        rank: s.rank,
+        rival: rival ? rival.time : '--:--',
+        margin: margin === null ? '--' : `${margin < 0 ? '-' : '+'}${Math.abs(margin)}s`,
+        ahead: margin !== null && margin >= 0,
+      };
+    }),
   };
 }
 

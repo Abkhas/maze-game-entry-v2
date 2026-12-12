@@ -52,8 +52,8 @@ lure +5s, the ride +8s, the bell and the pocket 0s.
 | `1-cover.png` | The decision at depth 3: tide timing, priced tools, Sable's live state |
 | `2-escalation.png` | The fog map half-mapped, the tide flooding, a dead end ahead |
 | `3-proof.png` | The proof flash: drain saved, wrong turn +10s, net |
-| `4-finish.png` | TEMPLE SURFACED: time, moves, rank, per-depth recap, penalty totals |
+| `4-finish.png` | TEMPLE SURFACED: time, moves, rank, per-depth recap with Sable's time and the gap, penalty totals |
 
-Every frame is reproducible from the URL: `?shot=cover|escalation|proof|finish&seed=4`
+Every frame is reproducible from the URL: `?shot=cover|escalation|proof|clear|finish&seed=4`
 plays the real rules forward from the seed on the seeded mazes and draws once, and
 `?seed=` alone re-cuts the five mazes for a normal run.

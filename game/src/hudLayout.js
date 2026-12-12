@@ -378,9 +378,15 @@ export function drawDepthClear(ctx, s) {
   ctx.fillStyle = PALETTE.text;
   ctx.font = `700 34px ${FONT.numbers}`;
   ctx.fillText(`TIME ${s.lastDepthTime}  ·  MOVES ${s.lastDepthMoves}  ·  PEARLS ${s.lastDepthPearls}`, LAYOUT.width / 2, 270);
+  // The depth just cleared, side by side with Sable: her recorded time and the signed gap.
+  if (s.lastDepth) {
+    ctx.font = `700 20px ${FONT.numbers}`;
+    ctx.fillStyle = s.lastDepth.ahead ? PALETTE.green : PALETTE.red;
+    ctx.fillText(`YOU ${s.lastDepth.time}  /  SABLE ${s.lastDepth.rival}  ·  ${s.lastDepth.margin}`, LAYOUT.width / 2, 302);
+  }
   ctx.fillStyle = PALETTE.pearl;
   ctx.font = `700 28px ${FONT.ui}`;
-  ctx.fillText(`RANK ${s.lastDepthRank}`, LAYOUT.width / 2, 330);
+  ctx.fillText(`RANK ${s.lastDepthRank}`, LAYOUT.width / 2, 348);
   ctx.fillStyle = PALETTE.textMuted;
   ctx.font = `16px ${FONT.ui}`;
   ctx.fillText(`NEXT DEPTH: ${s.nextDepthName.toUpperCase()}`, LAYOUT.width / 2, 410);
@@ -418,14 +424,21 @@ export function drawFinishScreen(ctx, s) {
     ctx.fillStyle = PALETTE.textMuted;
     ctx.font = `14px ${FONT.ui}`;
     ctx.textAlign = 'left';
-    ctx.fillText(`${i + 1}. ${row.name}`, 250, y);
+    ctx.fillText(`${i + 1}. ${row.name}`, 178, y);
     ctx.textAlign = 'right';
     ctx.fillStyle = PALETTE.text;
     ctx.font = `700 14px ${FONT.numbers}`;
-    ctx.fillText(`${row.time}  ·  ${row.moves} moves  ·  ${row.pearls} ${row.pearls === 1 ? 'pearl' : 'pearls'}`, 700, y);
+    ctx.fillText(`${row.time}  ·  ${row.moves} moves  ·  ${row.pearls} ${row.pearls === 1 ? 'pearl' : 'pearls'}`, 614, y);
+    // Sable's recorded time and the signed gap, so the strip compares every depth of the run.
+    ctx.fillStyle = PALETTE.textMuted;
+    ctx.font = `13px ${FONT.numbers}`;
+    ctx.fillText(`SABLE ${row.rival}`, 700, y);
+    ctx.fillStyle = row.ahead ? PALETTE.green : PALETTE.red;
+    ctx.font = `700 13px ${FONT.numbers}`;
+    ctx.fillText(row.margin, 748, y);
     // Each depth's rank, beside its row, so the recap shows where the run was strong.
     ctx.fillStyle = row.rank === 'S' || row.rank === 'A' ? PALETTE.amber : PALETTE.textMuted;
-    ctx.fillText(`RANK ${row.rank}`, 774, y);
+    ctx.fillText(`RANK ${row.rank}`, 824, y);
   });
 
   // The penalty totals: every extra second the run cost, added back to the same FINAL TIME above,
@@ -436,7 +449,7 @@ export function drawFinishScreen(ctx, s) {
   ctx.fillText(
     `PENALTIES  ·  wrong turns +${s.penaltyTotal}s  ·  Sable +${s.caughtTotal}s  ·  tools +${s.toolTotal}s  ·  clean ${s.cleanTime}`,
     LAYOUT.width / 2,
-    472,
+    484,
   );
 
   ctx.textAlign = 'center';

@@ -1,4 +1,4 @@
-// shots: the four staged scenes behind ?shot=cover|escalation|proof|finish&seed=4. Each scene drives
+// shots: the five staged scenes behind ?shot=cover|escalation|proof|clear|finish&seed=4. Each scene drives
 // the game's own handlers - the same move, tool and frame update the player's input uses - on the
 // seeded mazes, so a frame is what a real run of that seed looks like at that moment: same maze,
 // same fog, same clock, same counters. Nothing is painted on: every number comes from the run.
@@ -162,6 +162,15 @@ function proofScene(h) {
   h.tick(STEP); // one frame: the overlay's net reads the saved drains minus the penalty
 }
 
+/** The depth-clear screen: depth 1 walked to the exit, the stats and the Sable comparison stamped. */
+function clearScene(h) {
+  h.enterDepth(0);
+  settleDry(h);
+  h.tick(14);
+  survey(h, 0.5);
+  if (h.game.mode === 'play') walkTo(h, h.game.maze.exit);
+}
+
 /** The finish: five depths mapped and walked, the recap written, the rank stamped. */
 function finishScene(h) {
   h.enterDepth(0);
@@ -178,6 +187,7 @@ const SCENES = {
   cover: coverScene,
   escalation: escalationScene,
   proof: proofScene,
+  clear: clearScene,
   finish: finishScene,
 };
 
