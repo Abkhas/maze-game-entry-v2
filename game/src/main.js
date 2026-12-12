@@ -1,0 +1,396 @@
+// main: the run itself. It owns the state machine (title, play, depth clear, finish), builds each
+// depth from the core modules, applies every input, and each frame draws the temple and the HUD from
+// one snapshot of the state. Nothing here invents a number: the HUD reads the tide, the ledger, the map
+// and the warden directly, so the screen can always be checked against the simulation.
+
+import { DEPTH_PLANS, buildMaze, mazeDistance } from './mazeGrid.js';
+import {
+  createTide, advanceTide, tideHeight, isFlooded, secondsUntilDrain, secondsUntilFlood,
+  applyWrongTurn, tickTimer, formatTime,
+} from './tideCycle.js';
+import { createBelt, useTool } from './bellDrain.js';
+import { createLedger, beginDepth, placePearls, collectPearlAt, rankOf } from './pearlLedger.js';
+import { createWarden, advanceWarden, wardenLine, rivalTable, wardenEvent, RIVAL_TIMES } from './tideWarden.js';
+import { createMap, revealAround, mappedShare } from './drownedMap.js';
+import { createInput } from './inputKeys.js';
+import { createDiver, moveDiver, ageWake, deadEndAhead } from './playerDiver.js';
+import {
+  LAYOUT, drawTopBar, drawLeftRail, drawRightRail, drawHotbar, drawSpecStrip, drawProofOverlay,
+  drawRedFlash, drawTitleScreen, drawDepthClear, drawFinishScreen, toolAt,
+} from './hudLayout.js';
+import { drawTemple, drawMinimap, mazeMetrics } from './renderTemple.js';
+import { PALETTE, FONT } from './templePalette.js';
+
+const DEPTH_COUNT = DEPTH_PLANS.length;
+const RANKS = ['S', 'A', 'B', 'C', 'D', 'E'];
+const SEED = 20261212;
+
+const canvas = document.getElementById('game');
+canvas.width = LAYOUT.width;
+canvas.height = LAYOUT.height;
+const ctx = canvas.getContext('2d');
+const statusEl = document.getElementById('status');
+
+// ---- static data for every depth: the spec strip's counts and par, all read from the mazes ----
+
+const depthSpecs = DEPTH_PLANS.map((plan, i) => {
+  const maze = buildMaze(i, SEED);
+  const shortest = mazeDistance(maze, maze.start, maze.exit);
+  const par = Math.round(shortest * 1.2) + 20;
+  return { plan, maze, shortest, par };
+});
+const chambersTotal = depthSpecs.reduce((n, d) => n + d.maze.chambers.length, 0);
+const floodGates = depthSpecs.reduce((n, d) => n + countFloodGates(d.maze), 0);
+const parTotal = depthSpecs.reduce((n, d) => n + d.par, 0);
+const pearlsTotal = DEPTH_PLANS.reduce((n, p) => n + p.pearls, 0);
+
+function countFloodGates(maze) {
+  let n = 0;
+  for (let y = 0; y < maze.rows; y++) {
+    for (let x = 0; x < maze.cols; x++) {
+      if (maze.isWall(x, y)) continue;
+      let exits = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!maze.isWall(x + dx, y + dy)) exits++;
+      if (exits >= 3) n++;
+    }
+  }
+  return n;
+}
+
+// ---- the run ----
+
+const game = {
+  mode: 'title',
+  paused: false,
+  depthIndex: 0,
+  elapsed: 0,
+  flash: 0,
+  proof: null,
+  proofPenalty: 0,
+  drainSavedTotal: 0,
+  penaltyLog: [],
+  event: null,
+  warn: null,
+  ledger: createLedger(),
+  depthStats: [],
+  movesTotal: 0,
+  movesThisDepth: 0,
+  runTime: 0,
+  finalRank: 'C',
+  best: null,
+};
+
+function initDepth(index) {
+  const spec = depthSpecs[index];
+  game.depthIndex = index;
+  game.maze = spec.maze;
+  game.plan = spec.plan;
+  game.metrics = mazeMetrics(spec.maze);
+  game.map = createMap(spec.maze);
+  game.diver = createDiver(spec.maze);
+  game.pearls = placePearls(spec.maze, index, SEED);
+  beginDepth(game.ledger, game.pearls);
+  game.tide = createTide(index);
+  game.belt = createBelt();
+  game.warden = createWarden(spec.maze, index);
+  game.par = spec.par;
+  game.movesThisDepth = 0;
+  game.proof = null;
+  game.penaltyLog = [];
+  game.event = null;
+  game.warn = null;
+}
+
+function startRun() {
+  game.ledger = createLedger();
+  game.depthStats = [];
+  game.movesTotal = 0;
+  game.runTime = 0;
+  game.proofPenalty = 0;
+  game.drainSavedTotal = 0;
+  game.finalRank = 'C';
+  initDepth(0);
+  game.mode = 'play';
+}
+
+function finishDepth() {
+  const time = game.tide.timer;
+  const pearls = game.ledger.perDepth[game.depthIndex].found;
+  const rank = rankOf(pearls, game.plan.pearls, time, game.par);
+  game.depthStats.push({ name: game.plan.name, time, moves: game.movesThisDepth, pearls, rank });
+  game.runTime += time;
+  if (game.depthIndex + 1 >= DEPTH_COUNT) {
+    game.finalRank = rankOf(game.ledger.found, pearlsTotal, game.runTime, parTotal);
+    game.best = game.best === null ? game.runTime : Math.min(game.best, game.runTime);
+    game.mode = 'finish';
+  } else {
+    game.mode = 'clear';
+  }
+}
+
+function advance() {
+  if (game.mode === 'title') startRun();
+  else if (game.mode === 'clear') {
+    initDepth(game.depthIndex + 1);
+    game.mode = 'play';
+  } else if (game.mode === 'finish') startRun();
+}
+
+// ---- input ----
+
+const input = createInput(canvas, {
+  onAdvance: advance,
+  onRestart: () => { if (game.mode === 'play') startRun(); },
+  onPause: () => { if (game.mode === 'play') game.paused = !game.paused; },
+});
+
+// Everything a step onto a new cell does: reveal the fog map, collect a pearl, check the exit.
+function afterStep() {
+  revealAround(game.map, game.maze, game.diver.x, game.diver.y);
+  const pearl = collectPearlAt(game.ledger, game.diver.x, game.diver.y);
+  if (pearl) game.event = { text: `PEARL FOUND · ${game.ledger.held} held`, t: 2.5 };
+  if (game.diver.x === game.maze.exit.x && game.diver.y === game.maze.exit.y) finishDepth();
+}
+
+function handleMove(move) {
+  if (!move || game.mode !== 'play' || game.paused || game.diver.ride) return;
+  const [dx, dy] = move;
+  const result = moveDiver(game.diver, dx, dy, {
+    maze: game.maze,
+    isFlooded: (x, y) => isFlooded(game.tide, x, y),
+  });
+
+  if (result.kind === 'blocked') return;
+
+  if (result.kind === 'flooded') {
+    game.warn = { text: 'FLOODED AHEAD — air pocket (3) or current-ride (4)', kind: 'water', t: 1.8 };
+    return;
+  }
+
+  game.movesTotal++;
+  game.movesThisDepth++;
+  afterStep();
+
+  if (result.kind === 'wrongTurn') {
+    applyWrongTurn(game.tide);
+    game.flash = 1;
+    game.proofPenalty += 10;
+    game.penaltyLog.push(game.elapsed);
+    game.warn = { text: '-10s WRONG TURN — TIDE RISING', kind: 'red', t: 2.2 };
+  }
+}
+
+function handleTool(key) {
+  if (game.mode !== 'play' || game.paused) return;
+  const id = { 1: 'bell', 2: 'lure', 3: 'air', 4: 'ride' }[key];
+  if (!id) return;
+  const result = useTool(game.belt, id, {
+    tide: game.tide,
+    diver: game.diver,
+    maze: game.maze,
+    warden: game.warden,
+  });
+  game.event = { text: result.message, t: 3 };
+  if (result.used && id === 'bell') {
+    game.drainSavedTotal += result.savedSeconds;
+    game.proof = { saved: game.drainSavedTotal, penalty: game.proofPenalty, t: 4.5 };
+  }
+}
+
+// ---- per-frame update ----
+
+function update(dt) {
+  game.elapsed += dt;
+  game.flash = Math.max(0, game.flash - dt * 2);
+  if (game.proof) {
+    game.proof.t -= dt;
+    // The net is live, not frozen: a wrong turn while the flash is up still counts against it.
+    game.proof.net = game.proof.saved - game.proof.penalty;
+    if (game.proof.t <= 0) game.proof = null;
+  }
+  if (game.event) {
+    game.event.t -= dt;
+    if (game.event.t <= 0) game.event = null;
+  }
+  if (game.warn) {
+    game.warn.t -= dt;
+    if (game.warn.t <= 0) game.warn = null;
+  }
+  if (game.mode !== 'play' || game.paused) return;
+
+  advanceTide(game.tide, dt);
+  tickTimer(game.tide, dt);
+  ageWake(game.diver, dt);
+  advanceWarden(game.warden, dt, { maze: game.maze, diver: game.diver, tide: game.tide });
+
+  // A current-ride carries the diver along the flooded run, one way, then sets them down.
+  if (game.diver.ride) {
+    game.diver.ride.t += dt;
+    if (game.diver.ride.t >= 0.4) {
+      game.diver.x = game.diver.ride.to.x;
+      game.diver.y = game.diver.ride.to.y;
+      game.diver.facing = game.diver.ride.dir;
+      game.diver.ride = null;
+      game.movesTotal++;
+      game.movesThisDepth++;
+      afterStep();
+    }
+  }
+
+  // Sable pressing the diver costs time once, then she is carried back toward the gate.
+  if (game.warden.x === game.diver.x && game.warden.y === game.diver.y) {
+    game.tide.timer += 5;
+    game.flash = 0.7;
+    game.event = { text: 'SABLE CAUGHT YOU · +5s', t: 3 };
+    game.warden.x = game.maze.exit.x;
+    game.warden.y = game.maze.exit.y;
+    game.warden.trail = [];
+  }
+
+  handleMove(input.takeMove());
+  const toolKey = input.takeTool();
+  if (toolKey) handleTool(toolKey);
+  const click = input.takeClick();
+  if (click) {
+    const slot = toolAt(click.x, click.y);
+    if (slot >= 0) handleTool(String(slot + 1));
+  }
+}
+
+// ---- the snapshot the HUD draws from ----
+
+function floodWindow() {
+  return game.tide.phase >= game.tide.floodAt && game.tide.phase < 0.95;
+}
+
+function snapshot() {
+  const tide = game.tide;
+  const flooding = floodWindow();
+  const drainIn = Math.round(secondsUntilDrain(tide));
+  const floodIn = Math.round(secondsUntilFlood(tide));
+  const depthLedger = game.ledger.perDepth[game.depthIndex] ?? { found: 0, held: 0, spent: 0, pearls: [] };
+  const bell = game.belt.bell;
+  const exitSteps = mazeDistance(game.maze, game.diver, game.maze.exit);
+  const deadEnd = deadEndAhead(game.maze, game.diver);
+
+  return {
+    depthIndex: game.depthIndex,
+    depthCount: DEPTH_COUNT,
+    planName: game.plan.name,
+    timeText: formatTime(tide.timer),
+    moves: game.movesTotal,
+    pearlsHeld: game.ledger.held,
+    pearlsFound: game.ledger.found,
+    pearlsSpent: game.ledger.spent,
+    pearlsTotal,
+    depthPearls: depthLedger.found,
+    depthPearlsTotal: game.plan.pearls,
+    ledgerBalanced: game.ledger.held + game.ledger.spent === game.ledger.found,
+    mappedPct: Math.round(mappedShare(game.map) * 100),
+    tideHeight: tideHeight(tide),
+    tideFlooding: flooding,
+    tideText: flooding ? `TIDE FLOODING · drains in ${drainIn}s` : `TIDE LOW · floods in ${floodIn}s`,
+    decision: {
+      headline: flooding
+        ? `FLOODED SHORTCUT: ring the bell — saves ${drainIn}s, or wait ${drainIn}s for the drain`
+        : `TIDE LOW: go now — the flood starts in ${floodIn}s, or ring the bell early`,
+      options: [
+        { name: 'TIDE BELL', line: 'forces the drain now · opens flooded cells', cost: 0, safe: true },
+        { name: 'PEARL-LURE', line: 'draws Sable to you · exact loss 5s', cost: 5 },
+        { name: 'AIR POCKET', line: 'survive one flooded cell · exact loss 1 use', cost: 0 },
+        { name: 'CURRENT-RIDE', line: 'cross flooded cells one way · exact loss 8s', cost: 8 },
+      ],
+    },
+    belt: game.belt,
+    exitSteps: Number.isFinite(exitSteps) ? exitSteps : 0,
+    wardenLineText: wardenLine(game.warden, game.diver, game.maze),
+    rivalRows: rivalTable(game.depthIndex + 1),
+    eventText: game.event ? game.event.text : wardenEvent(game.warden),
+    deadEnd,
+    warn: game.warn,
+    proof: game.proof,
+    flash: game.flash,
+    chambersTotal,
+    floodGates,
+    parText: formatTime(parTotal),
+    ranksCount: RANKS.length,
+    depthList: DEPTH_PLANS.map((plan, i) => ({ name: plan.name, cols: plan.cols, rows: plan.rows, pearls: plan.pearls })),
+    finalTime: formatTime(game.runTime),
+    totalMoves: game.movesTotal,
+    rank: game.mode === 'finish' ? game.finalRank : 'C',
+    nextDepthName: depthSpecs[Math.min(game.depthIndex + 1, DEPTH_COUNT - 1)].plan.name,
+    nextHook: `NEXT RUN: BEAT SABLE'S ${RIVAL_TIMES[RIVAL_TIMES.length - 1].time} AT DEPTH ${RIVAL_TIMES.length}`,
+    lastDepthTime: game.depthStats.length ? formatTime(game.depthStats[game.depthStats.length - 1].time) : '00:00',
+    lastDepthMoves: game.depthStats.length ? game.depthStats[game.depthStats.length - 1].moves : 0,
+    lastDepthPearls: game.depthStats.length ? game.depthStats[game.depthStats.length - 1].pearls : 0,
+    lastDepthRank: game.depthStats.length ? game.depthStats[game.depthStats.length - 1].rank : 'C',
+    runStats: game.depthStats.map((s) => ({ name: s.name, time: formatTime(s.time), moves: s.moves, pearls: s.pearls })),
+  };
+}
+
+// ---- draw ----
+
+function draw() {
+  ctx.clearRect(0, 0, LAYOUT.width, LAYOUT.height);
+  ctx.fillStyle = PALETTE.void;
+  ctx.fillRect(0, 0, LAYOUT.width, LAYOUT.height);
+
+  if (game.mode === 'title') {
+    drawTitleScreen(ctx, snapshot());
+    return;
+  }
+
+  const s = snapshot();
+  const state = {
+    ...s,
+    maze: game.maze,
+    metrics: game.metrics,
+    map: game.map,
+    diver: game.diver,
+    pearls: game.pearls,
+    warden: game.warden,
+    elapsed: game.elapsed,
+    isFlooded: (x, y) => isFlooded(game.tide, x, y),
+    warn: game.warn,
+    deadEnd: deadEndAhead(game.maze, game.diver) && !game.warn ? true : false,
+  };
+
+  drawTemple(ctx, state);
+  drawTopBar(ctx, s);
+  drawLeftRail(ctx, s);
+  drawRightRail(ctx, s, (c, x, y, w, h) => drawMinimap(c, state, x, y, w, h));
+  drawHotbar(ctx, s);
+  drawSpecStrip(ctx, s);
+  drawProofOverlay(ctx, s);
+  drawRedFlash(ctx, game.flash);
+
+  if (game.paused) {
+    ctx.fillStyle = 'rgba(4, 18, 26, 0.55)';
+    ctx.fillRect(0, 0, LAYOUT.width, LAYOUT.height);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.amber;
+    ctx.font = `700 40px ${FONT.ui}`;
+    ctx.fillText('PAUSED · P TO RESUME', LAYOUT.width / 2, LAYOUT.height / 2);
+  }
+  if (game.mode === 'clear') drawDepthClear(ctx, s);
+  if (game.mode === 'finish') drawFinishScreen(ctx, s);
+}
+
+// ---- the loop ----
+
+let last = 0;
+function frame(now) {
+  const dt = last === 0 ? 0 : Math.min(0.05, (now - last) / 1000);
+  last = now;
+  update(dt);
+  draw();
+
+  if (statusEl) {
+    const s = snapshot();
+    statusEl.textContent = `DEPTH ${s.depthIndex + 1} of ${s.depthCount}, TIMER ${s.timeText}, MOVES ${s.moves}, PEARLS ${s.pearlsHeld}, MAPPED ${s.mappedPct}%, EXIT ${s.exitSteps} steps, ${s.tideText}`;
+  }
+  requestAnimationFrame(frame);
+}
+
+initDepth(0);
+requestAnimationFrame(frame);

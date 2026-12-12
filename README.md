@@ -1,0 +1,50 @@
+# THE TIDAL LABYRINTH
+
+A 2D top-down maze game for the best-maze-game bounty. Five depths of a drowned temple,
+a tide that floods and drains the corridors on a visible timer, and a rival Tide-Warden on
+your heels. Built to run as static files - no build step, no network requests.
+
+## Run
+
+Open `game/index.html` in desktop Chrome, or serve the folder:
+
+```
+node serve.ts --port 8080
+```
+
+then open http://localhost:8080.
+
+## Controls
+
+- Arrow keys or WASD: move
+- 1-4: use a tool (Tide Bell, Pearl-Lure, Air Pocket, Current-Ride)
+- Mouse: click the numbered tool chips on the hotbar
+- P: pause
+- R: restart the run
+
+## The loop
+
+Reach the coral EXIT gate in each depth. Pearls are the run counter and the rank.
+A wrong turn (a dead end you walked into) costs +10s and raises the tide.
+The Tide Bell forces an early drain and opens flooded corridors; the Pearl-Lure draws
+Sable to you; the Air Pocket lets you survive one flooded cell; the Current-Ride carries
+you along a draining current, one way.
+
+## Layout
+
+- `game/index.html` - the page: one canvas, one module script, one hidden status line
+- `game/src/` - one job per file: `mazeGrid`, `tideCycle`, `bellDrain`, `pearlLedger`,
+  `tideWarden`, `drownedMap`, `inputKeys`, `playerDiver`, `templePalette`, `hudLayout`,
+  `renderTemple`, `main`
+- `screenshots/` - four captures of a real run, cover first
+- `main.ts` - the kit entry program (checks the static game folder)
+- `vendor/makefun-game.ts` - the vendored kit library
+
+## Screenshots
+
+| File | Moment |
+| --- | --- |
+| `1-cover.png` | The decision at depth 3: tide timing, priced tools, Sable's live state |
+| `2-escalation.png` | The fog map half-mapped, the tide flooding, a dead end ahead |
+| `3-proof.png` | The proof flash: drain saved, wrong turn +10s, net |
+| `4-finish.png` | TEMPLE SURFACED: time, moves, rank, per-depth recap |

@@ -1,0 +1,129 @@
+// bellDrain: the diver's four tools and what each does to the route. The Tide Bell forces an early
+// drain, pearl-lure draws the warden, air pocket lets the diver survive one flooded corridor, and
+// current-ride carries the diver across flooded cells one way. Each tool has a count per depth and a
+// cost in seconds, and each use is spent exactly once.
+
+import { forceDrain, secondsUntilDrain, isFlooded } from './tideCycle.js';
+
+/** The tool belt's four tools: key, name, what it does, count per depth and its time cost. */
+export const TOOL_DEFS = [
+  {
+    key: '1',
+    id: 'bell',
+    name: 'Tide Bell',
+    effect: 'force early drain',
+    count: 3,
+    cost: 0,
+  },
+  {
+    key: '2',
+    id: 'lure',
+    name: 'Pearl-Lure',
+    effect: 'draw the warden',
+    count: 2,
+    cost: 5,
+  },
+  {
+    key: '3',
+    id: 'air',
+    name: 'Air Pocket',
+    effect: 'survive one flooded cell',
+    count: 2,
+    cost: 0,
+  },
+  {
+    key: '4',
+    id: 'ride',
+    name: 'Current-Ride',
+    effect: 'cross flooded cells, one way',
+    count: 1,
+    cost: 8,
+  },
+];
+
+/** A fresh belt for one depth: every tool at its count. */
+export function createBelt() {
+  const belt = {};
+  for (const tool of TOOL_DEFS) belt[tool.id] = { ...tool, left: tool.count };
+  return belt;
+}
+
+/**
+ * Uses tool `id`. Returns what happened: { used, savedSeconds, message } or { used: false, message }.
+ * `context` carries the tide, the diver, the maze and the warden, since each tool touches a different
+ * part of the run.
+ */
+export function useTool(belt, id, context) {
+  const tool = belt[id];
+  if (!tool || tool.left <= 0) return { used: false, message: `No ${tool ? tool.name : 'such tool'} left` };
+  const { tide, diver, maze, warden } = context;
+
+  if (id === 'bell') {
+    // Only flooded water costs time: the bell saves the wait for the drain that is already coming.
+    const flooding = tide.phase >= tide.floodAt && tide.phase < 0.95;
+    const saved = flooding ? secondsUntilDrain(tide) : 0;
+    forceDrain(tide);
+    tide.drainSaved += saved;
+    tool.left--;
+    return {
+      used: true,
+      savedSeconds: saved,
+      message: flooding ? `TIDE BELL rung: drain forced, saved ${Math.round(saved)}s` : 'TIDE BELL rung: tide pushed back, next flood delayed',
+    };
+  }
+
+  if (id === 'lure') {
+    if (!warden) return { used: false, message: 'No warden on this depth' };
+    warden.lure = { x: diver.x, y: diver.y, turns: 24 };
+    tide.timer += tool.cost;
+    tool.left--;
+    return { used: true, savedSeconds: 0, message: `PEARL-LURE thrown: warden drawn to you, +${tool.cost}s` };
+  }
+
+  if (id === 'air') {
+    diver.airPocket = true;
+    tool.left--;
+    return { used: true, savedSeconds: 0, message: 'AIR POCKET: one flooded cell is safe' };
+  }
+
+  if (id === 'ride') {
+    const target = findRideTarget(maze, diver, (x, y) => isFlooded(tide, x, y));
+    if (!target) return { used: false, message: 'No flooded current beside you' };
+    tide.timer += tool.cost;
+    diver.ride = { from: { x: diver.x, y: diver.y }, to: { x: target.x, y: target.y }, dir: target.dir, t: 0 };
+    tool.left--;
+    return { used: true, savedSeconds: 0, message: `CURRENT-RIDE: carried through the current, +${tool.cost}s` };
+  }
+
+  return { used: false, message: 'Nothing happens' };
+}
+
+/**
+ * The ride's landing: the first dry cell past the flooded run beside the diver, in whichever
+ * direction carries the longest current (or the last flooded cell when the run ends at a wall).
+ */
+function findRideTarget(maze, diver, floodedAt) {
+  let best = null;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    let x = diver.x + dx;
+    let y = diver.y + dy;
+    let flooded = 0;
+    let last = null;
+    let landing = null;
+    while (!maze.isWall(x, y) && Math.abs(x - diver.x) + Math.abs(y - diver.y) < 7) {
+      if (floodedAt(x, y)) {
+        flooded++;
+        last = { x, y };
+      } else {
+        if (flooded > 0) landing = { x, y };
+        break;
+      }
+      x += dx;
+      y += dy;
+    }
+    if (flooded > 0 && (!best || flooded > best.flooded)) {
+      best = { ...(landing ?? last), flooded, dir: { x: dx, y: dy } };
+    }
+  }
+  return best;
+}
