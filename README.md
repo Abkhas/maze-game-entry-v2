@@ -1,5 +1,9 @@
 # THE TIDAL LABYRINTH
 
+[![make.fun · best-maze-game-20261212-1200](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![rank](https://make.fun/badge/best-maze-game-20261212-1200/Abkhas/maze-game-entry-v2/rank.svg)](https://make.fun/bounty/best-maze-game-20261212-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![reward](https://make.fun/badge/best-maze-game-20261212-1200/Abkhas/maze-game-entry-v2/reward.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+
 A 2D top-down maze game for the best-maze-game bounty. Five depths of a drowned temple,
 a tide that floods and drains the corridors on a visible timer, and a rival Tide-Warden on
 your heels. Built to run as static files - no build step, no network requests.
