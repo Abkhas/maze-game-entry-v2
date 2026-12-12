@@ -96,7 +96,12 @@ export function drawTopBar(ctx, s) {
   ctx.fillText(`DEPTH ${s.depthIndex + 1}/${s.depthCount} · ${s.planName.toUpperCase()}`, 14, 24);
   ctx.fillStyle = PALETTE.textMuted;
   ctx.font = `12px ${FONT.ui}`;
-  ctx.fillText('Reach the coral EXIT gate · gather pearls · beat the tide', 14, 44);
+  // The second line is the live breadth: the charms won so far, or the objective before any.
+  ctx.fillText(
+    s.charms.length ? `CHARMS ${s.charmCount}/${s.charmTotal} · ${s.charms.join(' · ')}` : 'Reach the coral EXIT gate · gather pearls · beat the tide',
+    14,
+    44,
+  );
 
   stat(ctx, 430, 14, 'TIMER', s.timeText, PALETTE.text);
   stat(ctx, 540, 14, 'MOVES', String(s.moves), PALETTE.text);
@@ -180,9 +185,11 @@ export function drawLeftRail(ctx, s) {
     'MAP fills in as you explore.',
     'PEARLS are the run counter.',
   ];
+  if (s.bossSealed) rules.push('SOVEREIGN: 2 pearls a seal.');
   ctx.font = `13px ${FONT.ui}`;
   ctx.fillStyle = PALETTE.textMuted;
-  rules.forEach((line, i) => ctx.fillText(line, rail.x + 10, ruleBox.y + 33 + i * 20));
+  const spacing = rules.length > 6 ? 19 : 20;
+  rules.forEach((line, i) => ctx.fillText(line, rail.x + 10, ruleBox.y + 33 + i * spacing));
 }
 
 /** The right rail: the fog map, the rival warden, her times and the live event line. */
@@ -263,7 +270,8 @@ export function drawHotbar(ctx, s) {
     ctx.textAlign = 'left';
     ctx.fillStyle = empty ? PALETTE.textDim : PALETTE.text;
     ctx.font = `700 14px ${FONT.ui}`;
-    ctx.fillText(tool.name.toUpperCase(), slot.x + 44, slot.y + 18);
+    // The tier is part of the name: the same tool is a better tool deeper in the temple.
+    ctx.fillText(`${tool.name.toUpperCase()} ${['I', 'II', 'III'][tool.tier - 1] ?? 'I'}`, slot.x + 44, slot.y + 18);
     ctx.fillStyle = PALETTE.textMuted;
     ctx.font = `12px ${FONT.ui}`;
     ctx.fillText(tool.effect, slot.x + 44, slot.y + 33);
@@ -292,7 +300,7 @@ export function drawSpecStrip(ctx, s) {
   ctx.fillStyle = PALETTE.textMuted;
   ctx.font = `13px ${FONT.ui}`;
   ctx.fillText(
-    `${s.depthCount} depths · ${s.chambersTotal} named chambers · ${s.floodGates} flood gates · 4 tools · par ${s.parText} · ${s.ranksCount} ranks`,
+    `${s.depthCount} depths · ${s.chambersTotal} named chambers · ${s.floodGates} flood gates · 4 tools x ${s.toolTierTotal} tiers · ${s.charmTotal} charms · 1 boss · par ${s.parText} · ${s.ranksCount} ranks`,
     box.x + 10,
     box.y + 19,
   );
@@ -353,8 +361,12 @@ export function drawTitleScreen(ctx, s) {
     const y = 300 + i * 34;
     ctx.fillStyle = i === 0 ? PALETTE.amber : PALETTE.textMuted;
     ctx.font = `${i === 0 ? 700 : 400} 16px ${FONT.ui}`;
-    ctx.fillText(`${i + 1}. ${row.name}  ·  ${row.cols}x${row.rows}  ·  ${row.pearls} pearls`, LAYOUT.width / 2, y);
+    ctx.fillText(`${i + 1}. ${row.name}  ·  ${row.cols}x${row.rows}  ·  ${row.pearls} pearls  ·  tools ${row.tier}`, LAYOUT.width / 2, y);
   });
+
+  ctx.fillStyle = PALETTE.textDim;
+  ctx.font = `13px ${FONT.ui}`;
+  ctx.fillText('3 charms hide in named chambers · the Drowned Sovereign chains the last gate', LAYOUT.width / 2, 478);
 
   ctx.fillStyle = PALETTE.pearl;
   ctx.font = `700 22px ${FONT.ui}`;
@@ -390,6 +402,11 @@ export function drawDepthClear(ctx, s) {
   ctx.fillStyle = PALETTE.textMuted;
   ctx.font = `16px ${FONT.ui}`;
   ctx.fillText(`NEXT DEPTH: ${s.nextDepthName.toUpperCase()}`, LAYOUT.width / 2, 410);
+  if (s.nextBoss) {
+    ctx.fillStyle = PALETTE.red;
+    ctx.font = `700 14px ${FONT.ui}`;
+    ctx.fillText('THE DROWNED SOVEREIGN HOLDS THE GATE · 3 SEALS · 2 PEARLS EACH', LAYOUT.width / 2, 442);
+  }
   ctx.fillStyle = PALETTE.pearl;
   ctx.font = `700 20px ${FONT.ui}`;
   ctx.fillText('PRESS SPACE TO DIVE DEEPER', LAYOUT.width / 2, 490);
@@ -440,6 +457,20 @@ export function drawFinishScreen(ctx, s) {
     ctx.fillStyle = row.rank === 'S' || row.rank === 'A' ? PALETTE.amber : PALETTE.textMuted;
     ctx.fillText(`RANK ${row.rank}`, 824, y);
   });
+
+  // The boss and the charms, on the same sheet as the times: breadth at the end of the run.
+  if (s.sovereignLineText) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.red;
+    ctx.font = `700 12px ${FONT.numbers}`;
+    ctx.fillText(`${s.sovereignLineText} · DREAD ${s.sovereignDread}s`, LAYOUT.width / 2, 458);
+  }
+  if (s.charmCount > 0) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.green;
+    ctx.font = `12px ${FONT.numbers}`;
+    ctx.fillText(`CHARMS ${s.charmCount}/${s.charmTotal} · ${s.charms.join(' · ')}`, LAYOUT.width / 2, 570);
+  }
 
   // The penalty totals: every extra second the run cost, added back to the same FINAL TIME above,
   // so the sheet shows what the tide and the wrong turns took and what the run would have been.

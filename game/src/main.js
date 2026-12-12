@@ -8,9 +8,11 @@ import {
   createTide, advanceTide, tideHeight, isFlooded, secondsUntilDrain, secondsUntilFlood,
   applyWrongTurn, tickTimer, formatTime,
 } from './tideCycle.js';
-import { createBelt, useTool } from './bellDrain.js';
+import { createBelt, useTool, toolTier } from './bellDrain.js';
 import { createLedger, beginDepth, placePearls, collectPearlAt, rankOf } from './pearlLedger.js';
 import { createWarden, advanceWarden, wardenLine, rivalTable, wardenEvent, RIVAL_TIMES } from './tideWarden.js';
+import { placeCharm, collectCharmAt, charmBonus, CHARM_DEFS } from './charms.js';
+import { createSovereign, inDreadReach, tollGate, sovereignLine, SOVEREIGN } from './sovereign.js';
 import { createMap, revealAround, mappedShare } from './drownedMap.js';
 import { createInput } from './inputKeys.js';
 import { createDiver, moveDiver, ageWake, deadEndAhead } from './playerDiver.js';
@@ -76,6 +78,10 @@ const game = {
   wrongTurnTotal: 0,
   caughtTotal: 0,
   toolTotal: 0,
+  sovereignDread: 0,
+  charms: [],
+  charmPickup: null,
+  sovereign: null,
   penaltyLog: [],
   event: null,
   warn: null,
@@ -99,8 +105,13 @@ function initDepth(index) {
   game.pearls = placePearls(spec.maze, index, SEED);
   beginDepth(game.ledger, game.pearls);
   game.tide = createTide(index);
-  game.belt = createBelt();
-  game.warden = createWarden(spec.maze, index);
+  // The charms already won shape this depth's belt and Sable's step; the one hidden here is physical.
+  const bonus = charmBonus(game.charms);
+  game.belt = createBelt(index, bonus);
+  game.warden = createWarden(spec.maze, index, bonus.wardenStep);
+  game.charmPickup = placeCharm(spec.maze, index);
+  game.sovereign = index === DEPTH_COUNT - 1 ? createSovereign() : null;
+  game.sovereignDread = 0;
   game.par = spec.par;
   game.movesThisDepth = 0;
   game.proof = null;
@@ -119,6 +130,8 @@ function startRun() {
   game.wrongTurnTotal = 0;
   game.caughtTotal = 0;
   game.toolTotal = 0;
+  game.sovereignDread = 0;
+  game.charms = [];
   game.finalRank = 'C';
   initDepth(0);
   game.mode = 'play';
@@ -157,17 +170,40 @@ const input = createInput(canvas, {
   onPause: () => { if (game.mode === 'play') game.paused = !game.paused; },
 });
 
-// Everything a step onto a new cell does: reveal the fog map, collect a pearl, check the exit.
-function afterStep() {
+// Everything a step onto a new cell does: reveal the fog map, collect a pearl or a charm, then
+// check the gate. On the last depth the Sovereign's seals answer first: a seal costs exactly two
+// held pearls and turns the diver back; with no seals left the gate finishes the depth.
+function afterStep(from) {
   revealAround(game.map, game.maze, game.diver.x, game.diver.y);
   const pearl = collectPearlAt(game.ledger, game.diver.x, game.diver.y);
   if (pearl) game.event = { text: `PEARL FOUND · ${game.ledger.held} held`, t: 2.5 };
-  if (game.diver.x === game.maze.exit.x && game.diver.y === game.maze.exit.y) finishDepth();
+  const charm = collectCharmAt(game.charmPickup, game.diver.x, game.diver.y);
+  if (charm) {
+    game.charms.push(charm);
+    game.event = { text: `${charm.name.toUpperCase()} · ${charm.effect}`, t: 3.5 };
+  }
+  if (game.diver.x !== game.maze.exit.x || game.diver.y !== game.maze.exit.y) return;
+  if (game.sovereign) {
+    const answer = tollGate(game.sovereign, game.ledger);
+    if (answer.kind === 'open') {
+      finishDepth();
+      return;
+    }
+    if (from) {
+      game.diver.x = from.x;
+      game.diver.y = from.y;
+    }
+    game.event = { text: answer.message, t: 3.5 };
+    if (answer.kind === 'sealed') game.warn = { text: answer.message, kind: 'red', t: 2.5 };
+    return;
+  }
+  finishDepth();
 }
 
 function handleMove(move) {
   if (!move || game.mode !== 'play' || game.paused || game.diver.ride) return;
   const [dx, dy] = move;
+  const from = { x: game.diver.x, y: game.diver.y };
   const result = moveDiver(game.diver, dx, dy, {
     maze: game.maze,
     isFlooded: (x, y) => isFlooded(game.tide, x, y),
@@ -182,7 +218,7 @@ function handleMove(move) {
 
   game.movesTotal++;
   game.movesThisDepth++;
-  afterStep();
+  afterStep(from);
 
   if (result.kind === 'wrongTurn') {
     applyWrongTurn(game.tide);
@@ -238,6 +274,13 @@ function update(dt) {
 
   advanceTide(game.tide, dt);
   tickTimer(game.tide, dt);
+  // The Sovereign's dread: inside her reach, every second costs exactly one more second.
+  if (inDreadReach(game.sovereign, game.diver, game.maze.exit)) {
+    const gain = dt * SOVEREIGN.dreadPerSecond;
+    game.tide.timer += gain;
+    game.sovereign.dread += gain;
+    game.sovereignDread += gain;
+  }
   ageWake(game.diver, dt);
   advanceWarden(game.warden, dt, { maze: game.maze, diver: game.diver, tide: game.tide });
 
@@ -245,13 +288,14 @@ function update(dt) {
   if (game.diver.ride) {
     game.diver.ride.t += dt;
     if (game.diver.ride.t >= 0.4) {
+      const from = game.diver.ride.from;
       game.diver.x = game.diver.ride.to.x;
       game.diver.y = game.diver.ride.to.y;
       game.diver.facing = game.diver.ride.dir;
       game.diver.ride = null;
       game.movesTotal++;
       game.movesThisDepth++;
-      afterStep();
+      afterStep(from);
     }
   }
 
@@ -351,6 +395,17 @@ function snapshot() {
       ],
     },
     belt: game.belt,
+    toolTier: toolTier(game.depthIndex),
+    toolTierTotal: 3,
+    tierText: ['I', 'II', 'III'][toolTier(game.depthIndex)],
+    charms: game.charms.map((c) => c.line),
+    charmCount: game.charms.length,
+    charmTotal: CHARM_DEFS.length,
+    sovereign: game.sovereign,
+    sovereignLineText: game.sovereign ? sovereignLine(game.sovereign) : '',
+    bossNear: !!game.sovereign && inDreadReach(game.sovereign, game.diver, game.maze.exit),
+    bossSealed: !!game.sovereign && game.sovereign.seals > 0,
+    sovereignDread: Math.round(game.sovereignDread),
     exitSteps: Number.isFinite(exitSteps) ? exitSteps : 0,
     wardenLineText: wardenLine(game.warden, game.diver, game.maze),
     rivalRows: rivalTable(game.depthIndex + 1, game.depthStats),
@@ -367,7 +422,8 @@ function snapshot() {
     floodGates,
     parText: formatTime(parTotal),
     ranksCount: RANKS.length,
-    depthList: DEPTH_PLANS.map((plan, i) => ({ name: plan.name, cols: plan.cols, rows: plan.rows, pearls: plan.pearls })),
+    depthList: DEPTH_PLANS.map((plan, i) => ({ name: plan.name, cols: plan.cols, rows: plan.rows, pearls: plan.pearls, tier: ['I', 'II', 'III'][toolTier(i)] })),
+    nextBoss: game.depthIndex + 1 === DEPTH_COUNT - 1,
     finalTime: formatTime(game.runTime),
     totalMoves: game.movesTotal,
     rank: game.mode === 'finish' ? game.finalRank : 'C',
@@ -433,6 +489,7 @@ function draw() {
     map: game.map,
     diver: game.diver,
     pearls: game.pearls,
+    charmPickup: game.charmPickup,
     warden: game.warden,
     elapsed: game.elapsed,
     isFlooded: (x, y) => isFlooded(game.tide, x, y),

@@ -14,13 +14,15 @@ export const RIVAL_TIMES = [
 ];
 
 /** Sable at her start: near the exit, hunting it, with her distance to the diver. */
-export function createWarden(maze, depthIndex) {
+export function createWarden(maze, depthIndex, extraStep = 0) {
   const start = maze.open.find((c) => c.x > maze.cols / 2 && c.x < maze.cols - 2 && c.y > 1) ?? { x: maze.exit.x - 2, y: maze.exit.y };
   return {
     name: 'SABLE',
     x: start.x,
     y: start.y,
     stride: maze.plan.wardenStride,
+    // Seconds between steps: the Coral Charm adds exactly 0.4s, so she is measurably slower.
+    stepSeconds: 1.1 + extraStep,
     stepClock: 0,
     state: 'HUNTING',
     lure: null,
@@ -36,7 +38,7 @@ export function createWarden(maze, depthIndex) {
 export function advanceWarden(warden, dt, context) {
   const { maze, diver } = context;
   warden.stepClock += dt;
-  if (warden.stepClock >= 1.1) {
+  if (warden.stepClock >= warden.stepSeconds) {
     warden.stepClock = 0;
     const goal = warden.lure && warden.lure.turns > 0 ? warden.lure : maze.exit;
     if (warden.lure) warden.lure.turns--;
@@ -76,7 +78,9 @@ export function wardenLine(warden, diver, maze) {
   const mine = maze ? mazeDistance(maze, diver, maze.exit) : 0;
   const gap = (Number.isFinite(gate) ? gate : 99) - (Number.isFinite(mine) ? mine : 99);
   const word = warden.state === 'CLOSING' ? 'CLOSING' : warden.state === 'STALKING' ? 'STALKING' : 'HUNTING';
-  const where = gap > 0 ? `${gap} steps behind` : gap < 0 ? `${-gap} steps ahead` : 'at your heels';
+  const n = Math.abs(gap);
+  const steps = n === 1 ? 'step' : 'steps';
+  const where = gap > 0 ? `${n} ${steps} behind` : gap < 0 ? `${n} ${steps} ahead` : 'at your heels';
   return `TIDE-WARDEN SABLE — ${word}, ${where}`;
 }
 

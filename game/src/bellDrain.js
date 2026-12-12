@@ -1,7 +1,7 @@
 // bellDrain: the diver's four tools and what each does to the route. The Tide Bell forces an early
 // drain, pearl-lure draws the warden, air pocket lets the diver survive one flooded corridor, and
-// current-ride carries the diver across flooded cells one way. Each tool has a count per depth and a
-// cost in seconds, and each use is spent exactly once.
+// current-ride carries the diver across flooded cells one way. Each tool has a tier per depth, a
+// count, a cost in seconds and a reach, and each use is spent exactly once.
 
 import { forceDrain, secondsUntilDrain, isFlooded } from './tideCycle.js';
 
@@ -11,46 +11,59 @@ export function toolPrice(tool) {
   return tool.id === 'air' ? '1 use' : '0s';
 }
 
-/** The tool belt's four tools: key, name, what it does, count per depth and its time cost. */
+/** The tool belt's four tools: key, id, name and what each does. Counts and costs live in TOOL_TIERS. */
 export const TOOL_DEFS = [
+  { key: '1', id: 'bell', name: 'Tide Bell', effect: 'force early drain' },
+  { key: '2', id: 'lure', name: 'Pearl-Lure', effect: 'draw the warden' },
+  { key: '3', id: 'air', name: 'Air Pocket', effect: 'survive one flooded cell' },
+  { key: '4', id: 'ride', name: 'Current-Ride', effect: 'cross flooded cells, one way' },
+];
+
+/**
+ * The three tiers, one per pair of depths: deeper temple, a better belt. Every number is exact and
+ * the hotbar reads it live: count is uses per depth, cost is seconds added to the clock, range is
+ * how far a current-ride may carry the diver.
+ */
+export const TOOL_TIERS = [
   {
-    key: '1',
-    id: 'bell',
-    name: 'Tide Bell',
-    effect: 'force early drain',
-    count: 3,
-    cost: 0,
+    bell: { count: 3, cost: 0 },
+    lure: { count: 2, cost: 5 },
+    air: { count: 2, cost: 0 },
+    ride: { count: 1, cost: 8, range: 7 },
   },
   {
-    key: '2',
-    id: 'lure',
-    name: 'Pearl-Lure',
-    effect: 'draw the warden',
-    count: 2,
-    cost: 5,
+    bell: { count: 4, cost: 0 },
+    lure: { count: 2, cost: 4 },
+    air: { count: 3, cost: 0 },
+    ride: { count: 2, cost: 8, range: 9 },
   },
   {
-    key: '3',
-    id: 'air',
-    name: 'Air Pocket',
-    effect: 'survive one flooded cell',
-    count: 2,
-    cost: 0,
-  },
-  {
-    key: '4',
-    id: 'ride',
-    name: 'Current-Ride',
-    effect: 'cross flooded cells, one way',
-    count: 1,
-    cost: 8,
+    bell: { count: 5, cost: 0 },
+    lure: { count: 3, cost: 3 },
+    air: { count: 4, cost: 0 },
+    ride: { count: 2, cost: 8, range: 11 },
   },
 ];
 
-/** A fresh belt for one depth: every tool at its count. */
-export function createBelt() {
+/** Which tier a depth runs: depths 1-2 tier I, 3-4 tier II, 5 tier III. */
+export function toolTier(depthIndex) {
+  return depthIndex < 2 ? 0 : depthIndex < 4 ? 1 : 2;
+}
+
+/**
+ * A fresh belt for one depth: every tool at its tier, plus any charm bonus (extra bell or air
+ * uses). The price label is computed from the same tier numbers the use charges.
+ */
+export function createBelt(depthIndex = 0, bonus = {}) {
+  const tierIndex = toolTier(depthIndex);
+  const tier = TOOL_TIERS[tierIndex];
   const belt = {};
-  for (const tool of TOOL_DEFS) belt[tool.id] = { ...tool, left: tool.count, price: toolPrice(tool) };
+  for (const tool of TOOL_DEFS) {
+    const spec = tier[tool.id];
+    const entry = { ...tool, ...spec, tier: tierIndex + 1, left: spec.count + (bonus[tool.id] ?? 0) };
+    entry.price = toolPrice(entry);
+    belt[tool.id] = entry;
+  }
   return belt;
 }
 
@@ -93,7 +106,7 @@ export function useTool(belt, id, context) {
   }
 
   if (id === 'ride') {
-    const target = findRideTarget(maze, diver, (x, y) => isFlooded(tide, x, y));
+    const target = findRideTarget(maze, diver, (x, y) => isFlooded(tide, x, y), tool.range);
     if (!target) return { used: false, message: 'No flooded current beside you' };
     tide.timer += tool.cost;
     diver.ride = { from: { x: diver.x, y: diver.y }, to: { x: target.x, y: target.y }, dir: target.dir, t: 0 };
@@ -108,7 +121,7 @@ export function useTool(belt, id, context) {
  * The ride's landing: the first dry cell past the flooded run beside the diver, in whichever
  * direction carries the longest current (or the last flooded cell when the run ends at a wall).
  */
-function findRideTarget(maze, diver, floodedAt) {
+function findRideTarget(maze, diver, floodedAt, range = 7) {
   let best = null;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     let x = diver.x + dx;
@@ -116,7 +129,7 @@ function findRideTarget(maze, diver, floodedAt) {
     let flooded = 0;
     let last = null;
     let landing = null;
-    while (!maze.isWall(x, y) && Math.abs(x - diver.x) + Math.abs(y - diver.y) < 7) {
+    while (!maze.isWall(x, y) && Math.abs(x - diver.x) + Math.abs(y - diver.y) < range) {
       if (floodedAt(x, y)) {
         flooded++;
         last = { x, y };

@@ -129,13 +129,48 @@ function stageDeadEndFacing(h) {
   return deadEndAhead(maze, game.diver) !== null;
 }
 
-/** The cover: depth 3, half the map charted, the tide coming in and the bell priced against it. */
+/** The cover: depth 3, half the map charted, a charm won, the tide coming in and the bell priced. */
 function coverScene(h) {
   h.enterDepth(2);
   settleDry(h);
   survey(h, 0.55);
+  const charm = h.game.charmPickup;
+  if (charm && !charm.taken) walkTo(h, charm);
   tickUntil(h, () => flooding(h.game) && secondsUntilDrain(h.game.tide) > 5, 80);
   clearWarn(h);
+}
+
+/**
+ * The boss: depth 5, one seal paid at the gate, the Sovereign's banner live with the dread on. Every
+ * step is the real run: the seal costs the same two pearls the player pays, the push-back is the gate's.
+ */
+function bossScene(h) {
+  h.enterDepth(4);
+  settleDry(h);
+  survey(h, 0.5);
+  paySeal(h);
+  h.tick(STEP);
+  clearWarn(h);
+}
+
+/** Pays exactly one seal: gather a pearl when short, then take the single step onto the gate. */
+function paySeal(h) {
+  const { game } = h;
+  if (!game.sovereign || game.sovereign.seals <= 0) return false;
+  if (game.ledger.held < game.sovereign.toll) {
+    const pearl = game.pearls.find((p) => !p.held && !p.spent);
+    if (!pearl) return false;
+    walkTo(h, pearl);
+  }
+  if (game.ledger.held < game.sovereign.toll) return false;
+  const path = mazePath(game.maze, game.diver, game.maze.exit);
+  if (path.length < 2) return false;
+  walkTo(h, path[path.length - 2]);
+  const before = { x: game.diver.x, y: game.diver.y };
+  if (Math.abs(before.x - game.maze.exit.x) + Math.abs(before.y - game.maze.exit.y) !== 1) return false;
+  h.move(dirOf(before, game.maze.exit));
+  h.tick(MOVE_TICK);
+  return true;
 }
 
 /** Escalation: depth 5, the map two thirds inked, a dead end ahead, the tide flooding. */
@@ -171,14 +206,24 @@ function clearScene(h) {
   if (h.game.mode === 'play') walkTo(h, h.game.maze.exit);
 }
 
-/** The finish: five depths mapped and walked, the recap written, the rank stamped. */
+/** The finish: five depths mapped and walked, the Sovereign paid, the recap written, the rank stamped. */
 function finishScene(h) {
   h.enterDepth(0);
   for (let depth = 0; depth < 5; depth++) {
     settleDry(h);
     h.tick(2 + depth * 3); // reading time at the entrance
-    survey(h, 0.75);
-    if (h.game.mode === 'play') walkTo(h, h.game.maze.exit);
+    survey(h, depth === 4 ? 0.9 : 0.75);
+    // Walk to the depth's charm when one is still out there, so the finish sheet shows all three.
+    if (h.game.charmPickup && !h.game.charmPickup.taken && h.game.mode === 'play') walkTo(h, h.game.charmPickup);
+    if (depth === 4) {
+      // The last gate takes three seals: each one is the real toll step, then walk back in.
+      for (let seal = 0; seal < 4 && h.game.mode === 'play'; seal++) {
+        if (!paySeal(h)) break;
+      }
+      if (h.game.mode === 'play') walkTo(h, h.game.maze.exit);
+    } else if (h.game.mode === 'play') {
+      walkTo(h, h.game.maze.exit);
+    }
     if (h.game.mode === 'clear') h.advance();
   }
 }
@@ -188,6 +233,7 @@ const SCENES = {
   escalation: escalationScene,
   proof: proofScene,
   clear: clearScene,
+  boss: bossScene,
   finish: finishScene,
 };
 

@@ -110,6 +110,31 @@ export function drawTemple(ctx, state) {
     ctx.fillText(chamber.name.toUpperCase(), cx, cy - metrics.cell * 0.4);
   }
 
+  // Charms: an amulet on its chamber cell, drawn only once the chamber is explored.
+  const charm = state.charmPickup;
+  if (charm && !charm.taken && isSeen(state.map, charm.x, charm.y)) {
+    const { cx, cy } = cellCenter(metrics, charm.x, charm.y);
+    const r = Math.max(3, metrics.cell * 0.2);
+    const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, r * 2.6);
+    glow.addColorStop(0, 'rgba(150, 255, 180, 0.8)');
+    glow.addColorStop(1, 'rgba(150, 255, 180, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.green;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r * 0.8, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r * 0.8, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.pearl;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
   // Pearls: glowing dots, only on explored cells.
   for (const pearl of state.pearls) {
     if (pearl.held || pearl.spent) continue;
@@ -207,6 +232,74 @@ export function drawTemple(ctx, state) {
   ctx.fillStyle = PALETTE.exitCore;
   ctx.fillRect(gate.cx - gw / 6, gate.cy - gw / 6, gw / 3, gw / 3);
 
+  // The Drowned Sovereign: a chained figure over the last gate. Each holding seal is an amber chain
+  // to the gate; a broken one hangs dark and short. The gate itself is barred while any seal holds.
+  if (state.sovereign) {
+    const sov = state.sovereign;
+    const sealed = sov.seals > 0;
+    const bx = gate.cx;
+    const by = gate.cy - metrics.cell * 0.95;
+    const body = metrics.cell * 0.85;
+    if (sealed) {
+      // A dark aura around the gate: the size of the body, not a wash over the whole page.
+      const aura = ctx.createRadialGradient(gate.cx, gate.cy, 2, gate.cx, gate.cy, metrics.cell * 2.2);
+      aura.addColorStop(0, 'rgba(90, 10, 20, 0.45)');
+      aura.addColorStop(1, 'rgba(90, 10, 20, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(gate.cx, gate.cy, metrics.cell * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < sov.max; i++) {
+        const holds = i < sov.seals;
+        const tx = gate.cx + (i - 1) * gw * 0.55;
+        const ty = gate.cy + gw * 0.4;
+        ctx.strokeStyle = holds ? PALETTE.amber : 'rgba(120, 40, 30, 0.8)';
+        ctx.lineWidth = holds ? 3 : 4;
+        ctx.setLineDash(holds ? [] : [3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(bx, by + body * 0.5);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      // Hooded body and a three-point crown.
+      ctx.fillStyle = 'rgba(18, 6, 4, 0.95)';
+      ctx.beginPath();
+      ctx.moveTo(bx, by - body);
+      ctx.lineTo(bx + body * 0.75, by + body * 0.55);
+      ctx.lineTo(bx - body * 0.75, by + body * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.red;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.amber;
+      for (const dx of [-0.45, 0, 0.45]) {
+        ctx.beginPath();
+        ctx.moveTo(bx + dx * body, by - body * 0.75);
+        ctx.lineTo(bx + dx * body - body * 0.16, by - body * 1.15);
+        ctx.lineTo(bx + dx * body + body * 0.16, by - body * 1.15);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Two eyes, so the threat reads as a body, not a shape.
+      ctx.fillStyle = PALETTE.red;
+      ctx.beginPath();
+      ctx.arc(bx - body * 0.2, by - body * 0.1, 1.7, 0, Math.PI * 2);
+      ctx.arc(bx + body * 0.2, by - body * 0.1, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+      // Barred gate: the seal is why the exit does not take you yet.
+      ctx.strokeStyle = 'rgba(255, 77, 77, 0.9)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(gate.cx - gw / 2, gate.cy - gw / 2);
+      ctx.lineTo(gate.cx + gw / 2, gate.cy + gw / 2);
+      ctx.moveTo(gate.cx + gw / 2, gate.cy - gw / 2);
+      ctx.lineTo(gate.cx - gw / 2, gate.cy + gw / 2);
+      ctx.stroke();
+    }
+  }
+
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.exitGlow;
   ctx.font = `700 14px ${FONT.ui}`;
@@ -224,6 +317,20 @@ export function drawTemple(ctx, state) {
     ctx.font = `700 14px ${FONT.ui}`;
     ctx.textAlign = 'center';
     ctx.fillText('DEAD END AHEAD — turn back, save 10s', banner.x + banner.w / 2, banner.y + 20);
+  }
+
+  // The Sovereign's banner: the live seals, their price and the dread, whenever she is near.
+  if (state.bossNear && state.sovereign) {
+    const banner = { x: area.x + 26, y: area.y + area.h - 46, w: area.w - 52, h: 30 };
+    ctx.fillStyle = 'rgba(46, 6, 10, 0.96)';
+    ctx.fillRect(banner.x, banner.y, banner.w, banner.h);
+    ctx.strokeStyle = PALETTE.red;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(banner.x, banner.y, banner.w, banner.h);
+    ctx.fillStyle = PALETTE.red;
+    ctx.font = `700 13px ${FONT.ui}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(state.sovereignLineText.replace('DROWNED SOVEREIGN · ', ''), banner.x + banner.w / 2, banner.y + 19);
   }
 }
 
