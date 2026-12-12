@@ -1,14 +1,16 @@
 // tideWarden: the rival diver TIDE-WARDEN SABLE, who hunts the same exit. She walks a greedy
 // corridor step toward the exit on a fixed stride, her live state and distance to the diver drive the
-// right rail, and her three recorded depth times are the table the run is measured against.
+// right rail, and her recorded depth times - one per depth - are the table the run is measured against.
 
 import { mazeDistance } from './mazeGrid.js';
 
-/** Sable's recorded times per depth (mm:ss), the rival-times table on the rail. */
+/** Sable's recorded times per depth (mm:ss), the rival-times table on the rail: one row per depth. */
 export const RIVAL_TIMES = [
   { depth: 1, time: '00:52' },
   { depth: 2, time: '01:14' },
   { depth: 3, time: '02:07' },
+  { depth: 4, time: '02:44' },
+  { depth: 5, time: '03:21' },
 ];
 
 /** Sable at her start: near the exit, hunting it, with her distance to the diver. */
@@ -78,9 +80,25 @@ export function wardenLine(warden, diver, maze) {
   return `TIDE-WARDEN SABLE — ${word}, ${where}`;
 }
 
-/** The rival-times table rows for the right rail. */
-export function rivalTable(activeDepth) {
-  return RIVAL_TIMES.map((row) => ({ ...row, active: row.depth === activeDepth }));
+/**
+ * The rival-times table rows for the right rail: every depth, Sable's time always, and the
+ * diver's own time (`mine`) for a depth this run has already cleared.
+ */
+export function rivalTable(activeDepth, depthStats = []) {
+  return RIVAL_TIMES.map((row) => {
+    const cleared = depthStats[row.depth - 1];
+    return {
+      ...row,
+      active: row.depth === activeDepth,
+      mine: cleared ? formatClock(cleared.time) : null,
+    };
+  });
+}
+
+function formatClock(total) {
+  const m = Math.floor(total / 60);
+  const s = Math.floor(total % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 /** A live event callout when Sable is close: the rail's one-line event. */

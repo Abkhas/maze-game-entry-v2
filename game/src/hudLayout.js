@@ -199,30 +199,33 @@ export function drawRightRail(ctx, s, drawMap) {
   const wardenLines = wrapText(ctx, s.wardenLineText, rail.w);
   wardenLines.slice(0, 2).forEach((line, i) => ctx.fillText(line, rail.x, rail.y + 205 + i * 14));
 
-  const tableBox = { x: rail.x, y: rail.y + 232, w: rail.w, h: 76 };
-  panel(ctx, tableBox, 'RIVAL TIMES');
+  // The rival table: one row per depth, all five always listed, so the breadth of the temple is
+  // legible at a glance. The row of the depth being dived is lit; depths already cleared show the
+  // diver's own time beside Sable's, and the ones ahead show only hers.
+  const tableBox = { x: rail.x, y: rail.y + 232, w: rail.w, h: 92 };
+  panel(ctx, tableBox, 'RIVAL TIMES  ·  YOU / SABLE');
   s.rivalRows.forEach((row, i) => {
-    const y = tableBox.y + 32 + i * 16;
-    ctx.fillStyle = row.active ? PALETTE.amber : PALETTE.textMuted;
-    ctx.font = `${row.active ? 700 : 400} 12px ${FONT.numbers}`;
+    const y = tableBox.y + 30 + i * 12;
+    ctx.fillStyle = row.active ? PALETTE.amber : row.mine ? PALETTE.pearl : PALETTE.textMuted;
+    ctx.font = `${row.active ? 700 : 400} 10px ${FONT.numbers}`;
     ctx.textAlign = 'left';
     ctx.fillText(`D${row.depth}`, rail.x + 10, y);
-    ctx.fillText(row.time, rail.x + 42, y);
+    ctx.fillText(row.mine ?? '--:--', rail.x + 40, y);
     ctx.textAlign = 'right';
-    ctx.fillText('SABLE', rail.x + rail.w - 10, y);
+    ctx.fillText(row.time, rail.x + rail.w - 10, y);
   });
   ctx.textAlign = 'left';
 
   // The event panel: the live warning first (a wrong turn, a flooded corridor, a pearl), else
   // Sable's state and the last tool message. Two short lines, wrapped to the rail.
-  const eventBox = { x: rail.x, y: rail.y + 314, w: rail.w, h: 40 };
+  const eventBox = { x: rail.x, y: rail.y + 330, w: rail.w, h: 40 };
   panel(ctx, eventBox, 'EVENT');
   const eventLine = s.warn ? s.warn.text : s.eventText;
   ctx.fillStyle = s.warn && s.warn.kind === 'red' ? PALETTE.red : s.warn ? PALETTE.amber : PALETTE.warden;
   ctx.font = `700 12px ${FONT.ui}`;
   wrapText(ctx, eventLine, rail.w - 20).slice(0, 2).forEach((line, i) => ctx.fillText(line, rail.x + 10, eventBox.y + 28 + i * 13));
 
-  const ledgerBox = { x: rail.x, y: rail.y + 360, w: rail.w, h: 106 };
+  const ledgerBox = { x: rail.x, y: rail.y + 376, w: rail.w, h: 90 };
   panel(ctx, ledgerBox, 'PEARL LEDGER');
   ctx.fillStyle = PALETTE.pearl;
   ctx.font = `700 13px ${FONT.numbers}`;
@@ -419,7 +422,10 @@ export function drawFinishScreen(ctx, s) {
     ctx.textAlign = 'right';
     ctx.fillStyle = PALETTE.text;
     ctx.font = `700 14px ${FONT.numbers}`;
-    ctx.fillText(`${row.time}  ·  ${row.moves} moves  ·  ${row.pearls} ${row.pearls === 1 ? 'pearl' : 'pearls'}`, 774, y);
+    ctx.fillText(`${row.time}  ·  ${row.moves} moves  ·  ${row.pearls} ${row.pearls === 1 ? 'pearl' : 'pearls'}`, 700, y);
+    // Each depth's rank, beside its row, so the recap shows where the run was strong.
+    ctx.fillStyle = row.rank === 'S' || row.rank === 'A' ? PALETTE.amber : PALETTE.textMuted;
+    ctx.fillText(`RANK ${row.rank}`, 774, y);
   });
 
   // The penalty totals: every extra second the run cost, added back to the same FINAL TIME above,

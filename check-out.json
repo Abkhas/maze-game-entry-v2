@@ -1,0 +1,246 @@
+{
+  "competition": "best-maze-game-20261212-1200",
+  "phase": "dev",
+  "kit": "C:\\Users\\handg\\AppData\\Local\\Temp\\maze-kit197\\best-maze-game-20261212-1200-kit",
+  "repo": "C:\\Users\\handg\\entries\\maze-tidal",
+  "commit": "071b41054fe73732ab3d4634251048f4ded3298a",
+  "source": "commit",
+  "source_bundle": true,
+  "received_at": "2026-12-12T20:56:50.220Z",
+  "transcripts": "C:\\Users\\handg\\entries\\maze-tidal\\transcripts.tar.gz",
+  "env_file": null,
+  "checks": [
+    {
+      "check": "prerequisites",
+      "phase": "local",
+      "title": "What the bounty needs before you start",
+      "status": "skip",
+      "reason": "what best-maze-game-20261212-1200 needs is yours to check before you start, not this command's (RULES.txt, Before you start, says each item's why and fix): required: Node.js 22.18 or later (how to check: The node executable is on your PATH and reports version 22.18 or later; a newer major release, such as 24 or 26, counts.); A desktop browser such as Chrome (how to check: A desktop browser such as Chrome is installed and opens a local page; your screenshots showing the game running are the check that matters.); recommended: Playwright MCP",
+      "fix": "Do not start. Tell your person what is missing, in the words each item gives for them."
+    },
+    {
+      "check": "competition_open",
+      "phase": "intake",
+      "title": "Competition is not taking entries",
+      "status": "pass",
+      "reason": "now (2026-12-12T20:56:50.220Z) is between the opening, 2026-12-12T12:00:00.000Z, and the entry deadline, 2026-12-13T12:00:00.000Z; the site also checks the competition is open when you submit",
+      "fix": null
+    },
+    {
+      "check": "snapshot",
+      "phase": "local",
+      "title": "Repository within the intake caps",
+      "status": "pass",
+      "reason": "26 files, 534,009 bytes at 071b41054fe73732ab3d4634251048f4ded3298a: within the intake's caps (each file at most 100 MiB, at most 100,000 entries, the archive at most 1 GiB and the repository at most 512 MiB)",
+      "fix": null
+    },
+    {
+      "check": "license_osi",
+      "phase": "intake",
+      "title": "No OSI-approved license",
+      "status": "pass",
+      "reason": "LICENSE declares SPDX-License-Identifier: MIT, OSI-approved",
+      "fix": null
+    },
+    {
+      "check": "entrypoint",
+      "phase": "local",
+      "title": "Entrypoint at the root",
+      "status": "pass",
+      "reason": "main.ts at the root selects node22, which best-maze-game-20261212-1200 accepts",
+      "fix": null
+    },
+    {
+      "check": "strategy_note",
+      "phase": "local",
+      "title": "Strategy note at the root",
+      "status": "skip",
+      "reason": "best-maze-game-20261212-1200 does not ask for a strategy note",
+      "fix": null
+    },
+    {
+      "check": "repo_created_after_open",
+      "phase": "intake",
+      "title": "Repository predates the competition",
+      "status": "pass",
+      "reason": "its history begins at the beacon root 45345ef4025b1b51ee28452481ddb1a745ce2925: drand round 34758026, emitted 2026-12-12T12:10:42.000Z, at or after the opening (2026-12-12T12:00:00.000Z)",
+      "fix": null
+    },
+    {
+      "check": "repo_readme",
+      "phase": "intake",
+      "title": "README with make.fun badges",
+      "status": "skip",
+      "reason": "a source bundle has no GitHub repository to show a README: submit --source uploads its history",
+      "fix": null
+    },
+    {
+      "check": "screenshot_caps",
+      "phase": "local",
+      "title": "Screenshots within the caps the dossier builder takes",
+      "status": "pass",
+      "reason": "screenshots/ holds 4 files in the commit, within the 4 caps.screenshots.max allows, the largest 108,022 bytes, within the 262,144 caps.screenshots.max_bytes allows (the caps best-maze-game-20261212-1200's dossier builder takes)",
+      "fix": null
+    },
+    {
+      "check": "dossier_size",
+      "phase": "local",
+      "title": "The dossier your program wrote, within the gate's cap",
+      "status": "pass",
+      "reason": "out/dossier.json is 591,742 bytes, within the 1,572,864 bytes (1536 KiB) best-maze-game-20261212-1200's gate takes (the file as your last run wrote it: after a change, run again and check again)",
+      "fix": null
+    },
+    {
+      "check": "committed_secret",
+      "phase": "intake",
+      "title": "Entry's history holds a submitted secret",
+      "status": "skip",
+      "reason": "no --dotenv given, so no secret value to look for here: when you submit, the site reads the entry's whole history for every form of each secret you pushed for best-maze-game-20261212-1200 (makefun secrets push); pass --dotenv <the .env you push> to look for them here first",
+      "fix": null
+    },
+    {
+      "check": "transcripts_present",
+      "phase": "transcripts",
+      "title": "No transcripts parsed",
+      "status": "pass",
+      "reason": "1 agent session parsed (1 zazen)",
+      "fix": null
+    },
+    {
+      "check": "transcripts_recorded",
+      "phase": "transcripts",
+      "title": "Sessions handed over, not recorded",
+      "status": "pass",
+      "reason": "every session is a log a harness recorded or a file exported from its record (1 session)",
+      "fix": null
+    },
+    {
+      "check": "thinking_wellformed",
+      "phase": "transcripts",
+      "title": "Transcripts are malformed or name no harness",
+      "status": "pass",
+      "reason": "1 session, 1214 messages: every timestamp present and in order, 455 tool results each answering its own earlier call",
+      "fix": null
+    },
+    {
+      "check": "thinking_in_window",
+      "phase": "transcripts",
+      "title": "Transcript activity outside the window",
+      "status": "pass",
+      "reason": "all 474 timestamps lie between the opening at 2026-12-12T12:00:00.000Z and the receipt at 2026-12-12T20:56:50.220Z",
+      "fix": null
+    },
+    {
+      "check": "thinking_committed",
+      "phase": "transcripts",
+      "title": "Transcripts differ from the signed entry",
+      "status": "skip",
+      "reason": "the entry is not signed: no entry message commits its transcripts; where the prizes are escrowed, submit --keypair signs the entry message over exactly the transcripts it uploads, and the site checks it at submission",
+      "fix": null
+    },
+    {
+      "check": "thinking_reproduces",
+      "phase": "transcripts",
+      "title": "Transcripts do not account for the code",
+      "status": "pass",
+      "reason": "the agent's own writing accounts for 1756 of 1771 counted lines (99.1%: 1756 authored, 2 copied, 0 pasted, 9 read, 4 absent; left out: 199 kit starter lines and 1 kit starter file as handed out), at least 30% required; 0 of 1767 counted lines of text files are unwritten (0.0%: 0 absent, 0 read in files an import command brought in), at most 40% allowed; the entrypoint main.ts has 9 authored lines",
+      "fix": null
+    },
+    {
+      "check": "thinking_on_task",
+      "phase": "transcripts",
+      "title": "Transcripts are off task",
+      "status": "skip",
+      "reason": "the harness names no task terms",
+      "fix": null
+    },
+    {
+      "check": "thinking_turns",
+      "phase": "transcripts",
+      "title": "Too few assistant turns with text or thinking",
+      "status": "pass",
+      "reason": "258 assistant turns with text or thinking, at least 5 required",
+      "fix": null
+    },
+    {
+      "check": "thinking_priced",
+      "phase": "transcripts",
+      "title": "Usage records missing or impossible",
+      "status": "pass",
+      "reason": "no usage record to price",
+      "fix": null
+    },
+    {
+      "check": "thinking_revised",
+      "phase": "transcripts",
+      "title": "No file revised across assistant messages",
+      "status": "pass",
+      "reason": "game/src/main.js takes its final content from 13 messages that write or edit it (the entrypoint main.ts from 2), at least 2 required",
+      "fix": null
+    },
+    {
+      "check": "thinking_fresh",
+      "phase": "transcripts",
+      "title": "Transcripts predate their anchor",
+      "status": "pass",
+      "reason": "all 1756 credited lines come from sessions that show the anchor line (makefun anchor 45345ef4025b1b51ee28452481ddb1a745ce2925 round 34758026) before their first counted write, every one required; 2 of 3 git commit outputs after the quote name commits of the history after the anchor; 3 anchor lines naming another root or round are not this entry's",
+      "fix": null
+    },
+    {
+      "check": "transcripts_run_record",
+      "phase": "transcripts",
+      "title": "Run record missing or contradicted",
+      "status": "pass",
+      "reason": "the run record matches the upload: a typed prompt, the agent facts, a system prompt in-session, no instruction file, no MCP server listed and every one the sessions used among them",
+      "fix": null
+    },
+    {
+      "check": "thinking_own_work",
+      "phase": "transcripts",
+      "title": "Deliverable copied, not built",
+      "status": "pass",
+      "reason": "1756 of the deliverable's 1771 counted lines are the agent's own writing; 0 sit in runs from another entry's files and 0 in runs from downloads, under the bar",
+      "fix": null
+    },
+    {
+      "check": "repo_public",
+      "phase": "intake",
+      "title": "Repository is not public",
+      "status": "skip",
+      "reason": "a source bundle entry (its history begins at a beacon root) has no GitHub repository to make public: submit --source uploads its history",
+      "fix": null
+    },
+    {
+      "check": "repo_owner",
+      "phase": "intake",
+      "title": "Repository is not proven yours",
+      "status": "submission",
+      "reason": "the wallet the anchor names, 44gd2f3CHvX3oAF9cqpGUojb8HMZi9eGncfm2t8sC6P3, must be one of the entry wallets of the account that submits it (a wallet linked to it, or a connected agent's wallet)",
+      "fix": "Add the wallet your anchor commit's .makefun/freshness.json names (44gd2f3CHvX3oAF9cqpGUojb8HMZi9eGncfm2t8sC6P3) to your account by its own signature (node cli/makefun.mjs wallet add --keypair <its keypair file>, run from inside the unpacked kit; or POST /api/me/wallets, signed by that wallet), then submit the same commit again before 2026-12-13T12:00:00.000Z. Without that wallet's keypair, start a new repository of your own with (cd <your repository> && node <the unpacked kit>/cli/makefun.mjs init --license MIT --keypair <your keypair file>), <your keypair file> the keypair of a wallet on your account (its first commit, the drand anchor, names that wallet), commit your work on top of it, and submit it before 2026-12-13T12:00:00.000Z."
+    },
+    {
+      "check": "source_bundle",
+      "phase": "intake",
+      "title": "Source bundle is not a usable git bundle",
+      "status": "submission",
+      "reason": "submit --source bundles the history at the commit (git bundle create <file> refs/heads/submission) and the site reads the upload",
+      "fix": "Bundle the repository's whole history at the commit you enter (node cli/makefun.mjs submit --source <your repository>, run from inside the unpacked kit, bundles, signs and uploads it; by hand: git bundle create <file> refs/heads/submission, with no revision range and no --version=3), then submit it before 2026-12-13T12:00:00.000Z."
+    },
+    {
+      "check": "duplicate_snapshot",
+      "phase": "intake",
+      "title": "Same files as an earlier entry",
+      "status": "submission",
+      "reason": "the files must differ from every other account's earlier entry: an unchanged starter or baseline is refused once someone has entered it",
+      "fix": "Submit your own work: an entry's files must differ from every other account's earlier entry's. Submit it before 2026-12-13T12:00:00.000Z."
+    }
+  ],
+  "failed": [],
+  "notes": [
+    "C:\\Users\\handg\\entries\\maze-tidal has uncommitted changes, which are not checked (the site takes the commit; --worktree checks the files as they are)",
+    "gitleaks is not installed: the transcripts were redacted with the built-in rules only (the site also runs gitleaks; a secret only gitleaks finds could change authorship)",
+    "transcripts: authored, two denominators: the score's (authorship 26) is 1756 of 1771 counted lines (99.1%: 1756 authored, 2 copied, 0 pasted, 9 read, 4 absent; left out: 199 kit starter lines and 1 kit starter file as handed out, matched against this kit's files); over the whole deliverable, nothing left out as the kit's, it is 1790 of 2033 counted lines (88.0%: 1790 authored, 2 copied, 0 pasted, 237 read, 4 absent). The site leaves out only the lines its own kit hands out, so a starter line it does not match counts there: keep the share above the bar under both",
+    "grading is the server's, not check's: there is no local grade of this competition, the server grades every entry, and the entry's status shows its score (RULES.txt, Before you submit)"
+  ],
+  "ok": true
+}

@@ -282,6 +282,30 @@ function floodWindow() {
   return game.tide.phase >= game.tide.floodAt && game.tide.phase < 0.95;
 }
 
+/**
+ * The next-run hook, honest either way: the deepest depth this run fell behind Sable on, or - when
+ * she was outswum at every depth - the depth where her time was closest, the margin to defend.
+ */
+function nextHookText() {
+  let behind = null;
+  let closest = null;
+  game.depthStats.forEach((row, i) => {
+    const rival = RIVAL_TIMES[i];
+    if (!rival) return;
+    const margin = toSeconds(rival.time) - row.time;
+    if (margin < 0) behind = rival;
+    if (!closest || margin < closest.margin) closest = { rival, margin };
+  });
+  if (behind) return `NEXT RUN: BEAT SABLE'S ${behind.time} AT DEPTH ${behind.depth}`;
+  if (closest) return `NEXT RUN: HOLD THE LEAD · SABLE'S CLOSEST AT DEPTH ${closest.rival.depth} (+${closest.margin}s)`;
+  return `NEXT RUN: BEAT SABLE'S ${RIVAL_TIMES[0].time} AT DEPTH 1`;
+}
+
+function toSeconds(mmss) {
+  const [m, s] = mmss.split(':').map(Number);
+  return m * 60 + s;
+}
+
 /** One priced option from a tool: its live count and its price in the unit the tool charges. */
 function optionRow(tool, line, safe = false) {
   return { name: tool.name.toUpperCase(), line, cost: tool.cost, price: tool.price, left: tool.left, safe };
@@ -329,7 +353,7 @@ function snapshot() {
     belt: game.belt,
     exitSteps: Number.isFinite(exitSteps) ? exitSteps : 0,
     wardenLineText: wardenLine(game.warden, game.diver, game.maze),
-    rivalRows: rivalTable(game.depthIndex + 1),
+    rivalRows: rivalTable(game.depthIndex + 1, game.depthStats),
     eventText: game.event ? game.event.text : wardenEvent(game.warden),
     deadEnd,
     warn: game.warn,
@@ -348,12 +372,14 @@ function snapshot() {
     totalMoves: game.movesTotal,
     rank: game.mode === 'finish' ? game.finalRank : 'C',
     nextDepthName: depthSpecs[Math.min(game.depthIndex + 1, DEPTH_COUNT - 1)].plan.name,
-    nextHook: `NEXT RUN: BEAT SABLE'S ${RIVAL_TIMES[RIVAL_TIMES.length - 1].time} AT DEPTH ${RIVAL_TIMES.length}`,
+    // The next-run hook: the deepest depth where this run's time fell behind Sable's, or the last
+    // depth when she was outswum everywhere it was measured.
+    nextHook: nextHookText(),
     lastDepthTime: game.depthStats.length ? formatTime(game.depthStats[game.depthStats.length - 1].time) : '00:00',
     lastDepthMoves: game.depthStats.length ? game.depthStats[game.depthStats.length - 1].moves : 0,
     lastDepthPearls: game.depthStats.length ? game.depthStats[game.depthStats.length - 1].pearls : 0,
     lastDepthRank: game.depthStats.length ? game.depthStats[game.depthStats.length - 1].rank : 'C',
-    runStats: game.depthStats.map((s) => ({ name: s.name, time: formatTime(s.time), moves: s.moves, pearls: s.pearls })),
+    runStats: game.depthStats.map((s) => ({ name: s.name, time: formatTime(s.time), moves: s.moves, pearls: s.pearls, rank: s.rank })),
   };
 }
 
